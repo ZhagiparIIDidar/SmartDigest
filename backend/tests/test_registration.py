@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import Session, sessionmaker
+from pwdlib import PasswordHash
 
 from backend.app.db.models import Base, Profile, User
 from backend.app.main import create_app
@@ -39,3 +40,30 @@ def test_successful_registration_creates_user_and_profile() -> None:
         assert user.profile is not None
         assert user.profile.profile_type == "student"
         assert user.birth_date == date(2005, 5, 20)
+
+
+def test_registered_password_is_stored_as_a_hash() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    client = TestClient(create_app(session_factory))
+
+    client.post(
+        "/auth/register",
+        json={
+            "username": "student",
+            "email": "student@example.com",
+            "password": "strong-password",
+            "birth_date": "2005-05-20",
+            "profile_type": "student",
+        },
+    )
+
+    with Session(engine) as session:
+        user = session.query(User).filter_by(username="student").one()
+        assert user.password_hash != "strong-password"
+        assert PasswordHash.recommended().verify("strong-password", user.password_hash)
