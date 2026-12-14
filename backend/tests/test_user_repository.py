@@ -132,3 +132,35 @@ def test_deleting_user_deletes_profile_and_subscriptions() -> None:
         assert session.scalar(select(func.count()).select_from(Profile)) == 0
         assert session.scalar(select(func.count()).select_from(Subscription)) == 0
         assert session.get(User, user_id) is None
+
+
+def test_user_can_subscribe_to_chat_only_once() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        user = User(
+            username="student",
+            email="student@example.com",
+            password_hash="hashed-password",
+        )
+        chat = Chat(name="Study chat", source="mock")
+        session.add_all([user, chat])
+        session.commit()
+
+        session.add_all(
+            [
+                Subscription(user_id=user.id, chat_id=chat.id),
+                Subscription(user_id=user.id, chat_id=chat.id),
+            ]
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+        session.rollback()
+        subscription_count = session.scalar(
+            select(func.count()).select_from(Subscription)
+        )
+
+        assert subscription_count == 0
