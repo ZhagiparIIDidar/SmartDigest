@@ -1,0 +1,25 @@
+from datetime import datetime, timezone
+
+from backend.app.sources.base import SourceChat, SourceMessage
+
+
+class MockSource:
+    def __init__(self) -> None:
+        self._chats = [
+            SourceChat(id="study", name="Study group", source="mock"),
+            SourceChat(id="family", name="Family group", source="mock"),
+        ]
+
+    def list_chats(self) -> list[SourceChat]:
+        return list(self._chats)
+
+    def get_messages(self, chat_id: str) -> list[SourceMessage]:
+        return [
+            SourceMessage(
+                id="message-1",
+                chat_id=chat_id,
+                author="Teacher",
+                text="The exam is tomorrow",
+                created_at=datetime.now(timezone.utc),
+            )
+        ]
