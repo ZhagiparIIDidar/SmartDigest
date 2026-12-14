@@ -1,9 +1,19 @@
+from datetime import datetime, timezone
+
 import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.db.models import Base, Chat, Profile, Subscription, User
+from backend.app.db.models import (
+    Base,
+    Category,
+    Chat,
+    Message,
+    Profile,
+    Subscription,
+    User,
+)
 from backend.app.db.repository import UserRepository
 
 
@@ -164,3 +174,27 @@ def test_user_can_subscribe_to_chat_only_once() -> None:
         )
 
         assert subscription_count == 0
+
+
+def test_message_belongs_to_chat_and_category_and_has_importance() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        chat = Chat(name="Study chat", source="mock")
+        category = Category(name="Study")
+        message = Message(
+            chat=chat,
+            category=category,
+            author="Teacher",
+            text="The exam is tomorrow",
+            created_at=datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+            importance="high",
+        )
+        session.add(message)
+        session.commit()
+        session.refresh(message)
+
+        assert message.chat_id == chat.id
+        assert message.category_id == category.id
+        assert message.importance == "high"

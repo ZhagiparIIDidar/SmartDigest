@@ -1,4 +1,6 @@
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -55,3 +57,27 @@ class Subscription(Base):
     chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id"), nullable=False)
     user: Mapped[User] = relationship(back_populates="subscriptions")
     chat: Mapped[Chat] = relationship(back_populates="subscriptions")
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    messages: Mapped[list["Message"]] = relationship(back_populates="category")
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id"), nullable=False)
+    category_id: Mapped[int] = mapped_column(
+        ForeignKey("categories.id"), nullable=False
+    )
+    author: Mapped[str] = mapped_column(String(255), nullable=False)
+    text: Mapped[str] = mapped_column(String(5000), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    importance: Mapped[str] = mapped_column(String(20), nullable=False)
+    chat: Mapped[Chat] = relationship()
+    category: Mapped[Category] = relationship(back_populates="messages")
