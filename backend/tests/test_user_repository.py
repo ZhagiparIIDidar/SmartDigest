@@ -56,3 +56,34 @@ def test_duplicate_username_cannot_be_saved() -> None:
         user_count = session.scalar(select(func.count()).select_from(User))
 
         assert user_count == 1
+
+
+def test_duplicate_email_cannot_be_saved() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        repository = UserRepository(session)
+        repository.add(
+            User(
+                username="student",
+                email="student@example.com",
+                password_hash="hashed-password",
+            )
+        )
+
+        session.add(
+            User(
+                username="another-student",
+                email="student@example.com",
+                password_hash="another-hashed-password",
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+        session.rollback()
+        user_count = session.scalar(select(func.count()).select_from(User))
+
+        assert user_count == 1
