@@ -257,3 +257,33 @@ def test_protected_address_requires_authentication() -> None:
     response = client.get("/auth/me")
 
     assert response.status_code == 401
+
+
+def test_student_profile_gets_default_categories() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    client = TestClient(create_app(sessionmaker(bind=engine)))
+
+    response = client.post(
+        "/auth/register",
+        json={
+            "username": "student",
+            "email": "student@example.com",
+            "password": "strong-password",
+            "birth_date": "2005-05-20",
+            "profile_type": "student",
+        },
+    )
+
+    assert response.status_code == 201
+    with Session(engine) as session:
+        user = session.query(User).filter_by(username="student").one()
+        assert {category.name for category in user.profile.categories} == {
+            "tasks",
+            "study",
+            "university_events",
+        }

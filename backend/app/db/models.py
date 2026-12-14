@@ -1,11 +1,19 @@
 from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Column, DateTime, ForeignKey, String, Table, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
     pass
+
+
+profile_categories = Table(
+    "profile_categories",
+    Base.metadata,
+    Column("profile_id", ForeignKey("profiles.id"), primary_key=True),
+    Column("category_id", ForeignKey("categories.id"), primary_key=True),
+)
 
 
 class User(Base):
@@ -36,6 +44,10 @@ class Profile(Base):
     )
     profile_type: Mapped[str] = mapped_column(String(50), nullable=False)
     user: Mapped[User] = relationship(back_populates="profile")
+    categories: Mapped[list["Category"]] = relationship(
+        secondary=profile_categories,
+        back_populates="profiles",
+    )
 
 
 class Chat(Base):
@@ -66,6 +78,10 @@ class Category(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     messages: Mapped[list["Message"]] = relationship(back_populates="category")
+    profiles: Mapped[list[Profile]] = relationship(
+        secondary=profile_categories,
+        back_populates="categories",
+    )
 
 
 class Message(Base):

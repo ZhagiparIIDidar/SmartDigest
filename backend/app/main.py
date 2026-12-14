@@ -8,7 +8,15 @@ from pydantic import BaseModel, Field, field_validator
 from pwdlib import PasswordHash
 from sqlalchemy import or_
 
-from backend.app.db.models import Profile, User
+from backend.app.db.models import Category, Profile, User
+from backend.app.db.seed import create_default_categories
+
+
+PROFILE_CATEGORIES = {
+    "student": ("tasks", "study", "university_events"),
+    "elderly": ("family", "news", "cooking"),
+    "working": ("work", "clients"),
+}
 
 
 class RegistrationRequest(BaseModel):
@@ -38,12 +46,16 @@ def create_app(session_factory: Callable):
     @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
     def register(request: RegistrationRequest) -> dict[str, str | int]:
         with session_factory() as session:
+            create_default_categories(session)
+            categories = session.query(Category).filter(
+                Category.name.in_(PROFILE_CATEGORIES.get(request.profile_type, ()))
+            ).all()
             user = User(
                 username=request.username,
                 email=request.email,
                 password_hash=password_hash.hash(request.password),
                 birth_date=request.birth_date,
-                profile=Profile(profile_type=request.profile_type),
+                profile=Profile(profile_type=request.profile_type, categories=categories),
             )
             session.add(user)
             session.commit()
