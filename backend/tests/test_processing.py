@@ -1,4 +1,5 @@
 from backend.app.processing.filters import passes_content_filter, passes_length_filter
+from backend.app.processing.pipeline import MessagePipeline
 
 
 def test_short_message_is_dropped() -> None:
@@ -26,3 +27,19 @@ def test_greeting_with_important_content_passes() -> None:
 def test_greeting_filter_ignores_case_and_punctuation() -> None:
     assert passes_content_filter("ПРИВЕТ!!!") is False
     assert passes_content_filter("  Как Дела? ") is False
+
+
+def test_dropped_message_is_not_sent_to_agent() -> None:
+    class SpyAgent:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def analyze(self, text: str) -> dict[str, str]:
+            self.calls += 1
+            return {"category": "news", "importance": "low"}
+
+    agent = SpyAgent()
+    result = MessagePipeline(agent).process("привет")
+
+    assert result is None
+    assert agent.calls == 0
