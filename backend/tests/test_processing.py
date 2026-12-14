@@ -65,3 +65,13 @@ def test_invalid_agent_result_uses_safe_fallback() -> None:
     result = MessagePipeline(FakeAgent()).process("экзамен завтра в десять")
 
     assert result == {"category": "news", "importance": "low"}
+
+
+def test_agent_failure_marks_message_unprocessed() -> None:
+    class FailingAgent:
+        def analyze(self, text: str) -> dict[str, str]:
+            raise TimeoutError("agent timed out")
+
+    result = MessagePipeline(FailingAgent()).process("экзамен завтра в десять")
+
+    assert result == {"status": "unprocessed"}

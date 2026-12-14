@@ -21,7 +21,10 @@ class MessagePipeline:
     def process(self, text: str) -> dict[str, Any] | None:
         if not passes_length_filter(text) or not passes_content_filter(text):
             return None
-        result = self.agent.analyze(text)
+        try:
+            result = self.agent.analyze(text)
+        except Exception:
+            return {"status": "unprocessed"}
         category = result.get("category")
         importance = result.get("importance")
         return {
