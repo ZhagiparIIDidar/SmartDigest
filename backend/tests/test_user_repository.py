@@ -14,6 +14,7 @@ from backend.app.db.models import (
     Subscription,
     User,
 )
+from backend.app.db.seed import DEFAULT_CATEGORIES, create_default_categories
 from backend.app.db.repository import UserRepository
 
 
@@ -198,3 +199,18 @@ def test_message_belongs_to_chat_and_category_and_has_importance() -> None:
         assert message.chat_id == chat.id
         assert message.category_id == category.id
         assert message.importance == "high"
+
+
+def test_default_categories_are_created_at_startup() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        create_default_categories(session)
+        create_default_categories(session)
+
+        categories = session.scalars(select(Category).order_by(Category.name)).all()
+        category_names = {category.name for category in categories}
+
+        assert category_names == set(DEFAULT_CATEGORIES)
+        assert len(categories) == len(DEFAULT_CATEGORIES)
