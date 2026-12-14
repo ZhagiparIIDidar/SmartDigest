@@ -12,6 +12,7 @@ ALLOWED_CATEGORIES = {
     "hobbies",
 }
 ALLOWED_IMPORTANCE = {"low", "medium", "high"}
+TASK_HINTS = ("сдать", "сделать", "нужно", "до ", "дедлайн")
 
 
 class MessagePipeline:
@@ -35,6 +36,10 @@ class MessagePipeline:
         category = result.get("category")
         importance = result.get("importance")
         return {
-            "category": category if category in ALLOWED_CATEGORIES else "news",
+            "category": (
+                "tasks"
+                if any(hint in text.lower() for hint in TASK_HINTS)
+                else category if category in ALLOWED_CATEGORIES else "news"
+            ),
             "importance": importance if importance in ALLOWED_IMPORTANCE else "low",
         }

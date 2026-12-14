@@ -95,3 +95,14 @@ def test_same_message_is_not_processed_twice() -> None:
     assert first is not None
     assert second is None
     assert agent.calls == 1
+
+
+def test_task_with_deadline_is_classified_as_task() -> None:
+    class FakeAgent:
+        def analyze(self, text: str) -> dict[str, str]:
+            return {"category": "study", "importance": "medium"}
+
+    result = MessagePipeline(FakeAgent()).process("сдать отчёт до пятницы")
+
+    assert result is not None
+    assert result["category"] == "tasks"
