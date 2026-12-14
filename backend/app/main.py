@@ -2,7 +2,7 @@ from datetime import date
 from typing import Callable
 
 from fastapi import FastAPI, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pwdlib import PasswordHash
 
 from backend.app.db.models import Profile, User
@@ -14,6 +14,13 @@ class RegistrationRequest(BaseModel):
     password: str = Field(min_length=8)
     birth_date: date
     profile_type: str
+
+    @field_validator("birth_date")
+    @classmethod
+    def birth_date_must_not_be_in_the_future(cls, value: date) -> date:
+        if value > date.today():
+            raise ValueError("birth_date must not be in the future")
+        return value
 
 
 def create_app(session_factory: Callable):
