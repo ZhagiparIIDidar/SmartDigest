@@ -28,6 +28,13 @@ def test_mock_source_returns_messages_in_common_format() -> None:
     assert all(message.created_at for message in messages)
 
 
+def test_mock_source_returns_text_only_messages() -> None:
+    messages = MockSource().get_messages("study")
+
+    assert all(message.text for message in messages)
+    assert all(not message.attachments for message in messages)
+
+
 def test_mock_source_rejects_unknown_chat() -> None:
     with pytest.raises(ValueError, match="Unknown chat: missing"):
         MockSource().get_messages("missing")

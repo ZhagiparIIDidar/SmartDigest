@@ -18,6 +18,7 @@ class SourceMessage:
     author: str
     text: str
     created_at: datetime
+    attachments: tuple[str, ...] = ()
 
 
 class MessageSource(Protocol):
