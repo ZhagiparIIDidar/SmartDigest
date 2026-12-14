@@ -23,6 +23,11 @@ class RegistrationRequest(BaseModel):
         return value
 
 
+class LoginRequest(BaseModel):
+    login: str
+    password: str
+
+
 def create_app(session_factory: Callable):
     app = FastAPI()
     password_hash = PasswordHash.recommended()
@@ -45,5 +50,15 @@ def create_app(session_factory: Callable):
                 "username": user.username,
                 "profile_type": request.profile_type,
             }
+
+    @app.post("/auth/login")
+    def login(request: LoginRequest) -> dict[str, str | int]:
+        with session_factory() as session:
+            user = session.query(User).filter(User.username == request.login).one_or_none()
+            if user is None or not password_hash.verify(request.password, user.password_hash):
+                from fastapi import HTTPException
+
+                raise HTTPException(status_code=401, detail="Invalid credentials")
+            return {"id": user.id, "username": user.username}
 
     return app
