@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.db.models import Base, Profile, User
+from backend.app.db.models import Base, Chat, Profile, Subscription, User
 from backend.app.db.repository import UserRepository
 
 
@@ -107,3 +107,28 @@ def test_user_has_one_profile() -> None:
         assert user.profile is not None
         assert user.profile.profile_type == "student"
         assert user.profile.user_id == user.id
+
+
+def test_deleting_user_deletes_profile_and_subscriptions() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        user = User(
+            username="student",
+            email="student@example.com",
+            password_hash="hashed-password",
+            profile=Profile(profile_type="student"),
+        )
+        chat = Chat(name="Study chat", source="mock")
+        user.subscriptions.append(Subscription(chat=chat))
+        session.add(user)
+        session.commit()
+        user_id = user.id
+
+        session.delete(user)
+        session.commit()
+
+        assert session.scalar(select(func.count()).select_from(Profile)) == 0
+        assert session.scalar(select(func.count()).select_from(Subscription)) == 0
+        assert session.get(User, user_id) is None
