@@ -1,7 +1,9 @@
 from datetime import date
+from secrets import token_urlsafe
 from typing import Callable
 
-from fastapi import FastAPI, status
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
 from pwdlib import PasswordHash
 from sqlalchemy import or_
@@ -61,9 +63,15 @@ def create_app(session_factory: Callable):
                 .one_or_none()
             )
             if user is None or not password_hash.verify(request.password, user.password_hash):
-                from fastapi import HTTPException
-
                 raise HTTPException(status_code=401, detail="Invalid credentials")
             return {"id": user.id, "username": user.username}
+
+    bearer = HTTPBearer()
+
+    @app.get("/auth/me")
+    def current_user(
+        credentials: HTTPAuthorizationCredentials = Depends(bearer),
+    ) -> dict[str, str]:
+        raise HTTPException(status_code=401, detail="Invalid token")
 
     return app

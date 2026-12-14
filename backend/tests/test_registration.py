@@ -243,3 +243,17 @@ def test_nonexistent_user_returns_same_401_as_invalid_password() -> None:
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid credentials"
+
+
+def test_protected_address_requires_authentication() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    client = TestClient(create_app(sessionmaker(bind=engine)))
+
+    response = client.get("/auth/me")
+
+    assert response.status_code == 401
