@@ -10,7 +10,7 @@ from backend.app.db.models import Profile, User
 
 class RegistrationRequest(BaseModel):
     username: str
-    email: str
+    email: str = Field(pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
     password: str = Field(min_length=8)
     birth_date: date
     profile_type: str
