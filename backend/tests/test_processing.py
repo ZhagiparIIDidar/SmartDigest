@@ -55,3 +55,13 @@ def test_agent_result_contains_allowed_category_and_importance() -> None:
     assert result is not None
     assert result["category"] in {"tasks", "study", "news", "family", "work", "clients", "hobbies"}
     assert result["importance"] in {"low", "medium", "high"}
+
+
+def test_invalid_agent_result_uses_safe_fallback() -> None:
+    class FakeAgent:
+        def analyze(self, text: str) -> dict[str, str]:
+            return {"category": "unknown", "importance": "urgent"}
+
+    result = MessagePipeline(FakeAgent()).process("экзамен завтра в десять")
+
+    assert result == {"category": "news", "importance": "low"}
