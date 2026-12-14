@@ -14,6 +14,8 @@ class MockSource:
         return list(self._chats)
 
     def get_messages(self, chat_id: str) -> list[SourceMessage]:
+        if chat_id not in {chat.id for chat in self._chats}:
+            raise ValueError(f"Unknown chat: {chat_id}")
         return [
             SourceMessage(
                 id="message-1",
