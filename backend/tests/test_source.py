@@ -12,6 +12,12 @@ def test_mock_source_returns_chats_in_common_format() -> None:
     assert all(chat.source == "mock" for chat in chats)
 
 
+def test_mock_source_returns_only_group_chats() -> None:
+    chats = MockSource().list_chats()
+
+    assert all(chat.is_group for chat in chats)
+
+
 def test_mock_source_returns_messages_in_common_format() -> None:
     messages = MockSource().get_messages("study")
 

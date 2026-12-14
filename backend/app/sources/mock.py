@@ -6,8 +6,8 @@ from backend.app.sources.base import SourceChat, SourceMessage
 class MockSource:
     def __init__(self) -> None:
         self._chats = [
-            SourceChat(id="study", name="Study group", source="mock"),
-            SourceChat(id="family", name="Family group", source="mock"),
+            SourceChat(id="study", name="Study group", source="mock", is_group=True),
+            SourceChat(id="family", name="Family group", source="mock", is_group=True),
         ]
 
     def list_chats(self) -> list[SourceChat]:

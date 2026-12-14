@@ -8,6 +8,7 @@ class SourceChat:
     id: str
     name: str
     source: str
+    is_group: bool
 
 
 @dataclass(frozen=True)
