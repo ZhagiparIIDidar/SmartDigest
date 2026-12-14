@@ -43,3 +43,15 @@ def test_dropped_message_is_not_sent_to_agent() -> None:
 
     assert result is None
     assert agent.calls == 0
+
+
+def test_agent_result_contains_allowed_category_and_importance() -> None:
+    class FakeAgent:
+        def analyze(self, text: str) -> dict[str, str]:
+            return {"category": "study", "importance": "high"}
+
+    result = MessagePipeline(FakeAgent()).process("экзамен завтра в десять")
+
+    assert result is not None
+    assert result["category"] in {"tasks", "study", "news", "family", "work", "clients", "hobbies"}
+    assert result["importance"] in {"low", "medium", "high"}
