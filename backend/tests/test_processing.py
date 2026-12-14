@@ -75,3 +75,23 @@ def test_agent_failure_marks_message_unprocessed() -> None:
     result = MessagePipeline(FailingAgent()).process("экзамен завтра в десять")
 
     assert result == {"status": "unprocessed"}
+
+
+def test_same_message_is_not_processed_twice() -> None:
+    class SpyAgent:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def analyze(self, text: str) -> dict[str, str]:
+            self.calls += 1
+            return {"category": "study", "importance": "medium"}
+
+    agent = SpyAgent()
+    pipeline = MessagePipeline(agent)
+
+    first = pipeline.process("экзамен завтра в десять", message_id="message-1")
+    second = pipeline.process("экзамен завтра в десять", message_id="message-1")
+
+    assert first is not None
+    assert second is None
+    assert agent.calls == 1

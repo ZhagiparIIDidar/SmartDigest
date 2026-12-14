@@ -17,8 +17,15 @@ ALLOWED_IMPORTANCE = {"low", "medium", "high"}
 class MessagePipeline:
     def __init__(self, agent: Any) -> None:
         self.agent = agent
+        self._processed_message_ids: set[str] = set()
 
-    def process(self, text: str) -> dict[str, Any] | None:
+    def process(
+        self, text: str, message_id: str | None = None
+    ) -> dict[str, Any] | None:
+        if message_id is not None and message_id in self._processed_message_ids:
+            return None
+        if message_id is not None:
+            self._processed_message_ids.add(message_id)
         if not passes_length_filter(text) or not passes_content_filter(text):
             return None
         try:
