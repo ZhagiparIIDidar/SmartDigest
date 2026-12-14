@@ -166,3 +166,33 @@ def test_user_can_log_in_by_username() -> None:
 
     assert response.status_code == 200
     assert response.json()["username"] == "student"
+
+
+def test_user_can_log_in_by_email() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+    client = TestClient(create_app(session_factory))
+
+    client.post(
+        "/auth/register",
+        json={
+            "username": "student",
+            "email": "student@example.com",
+            "password": "strong-password",
+            "birth_date": "2005-05-20",
+            "profile_type": "student",
+        },
+    )
+
+    response = client.post(
+        "/auth/login",
+        json={"login": "student@example.com", "password": "strong-password"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "student"

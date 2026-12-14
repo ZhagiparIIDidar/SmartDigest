@@ -4,6 +4,7 @@ from typing import Callable
 from fastapi import FastAPI, status
 from pydantic import BaseModel, Field, field_validator
 from pwdlib import PasswordHash
+from sqlalchemy import or_
 
 from backend.app.db.models import Profile, User
 
@@ -54,7 +55,11 @@ def create_app(session_factory: Callable):
     @app.post("/auth/login")
     def login(request: LoginRequest) -> dict[str, str | int]:
         with session_factory() as session:
-            user = session.query(User).filter(User.username == request.login).one_or_none()
+            user = (
+                session.query(User)
+                .filter(or_(User.username == request.login, User.email == request.login))
+                .one_or_none()
+            )
             if user is None or not password_hash.verify(request.password, user.password_hash):
                 from fastapi import HTTPException
 
