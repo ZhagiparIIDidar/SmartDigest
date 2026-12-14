@@ -4,7 +4,7 @@ from typing import Callable
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pwdlib import PasswordHash
 from sqlalchemy import or_
 
@@ -25,6 +25,7 @@ class RegistrationRequest(BaseModel):
     password: str = Field(min_length=8)
     birth_date: date
     profile_type: str
+    work_subtype: str | None = None
 
     @field_validator("birth_date")
     @classmethod
@@ -32,6 +33,12 @@ class RegistrationRequest(BaseModel):
         if value > date.today():
             raise ValueError("birth_date must not be in the future")
         return value
+
+    @model_validator(mode="after")
+    def working_profile_requires_subtype(self):
+        if self.profile_type == "working" and not self.work_subtype:
+            raise ValueError("work_subtype is required for working profile")
+        return self
 
 
 class LoginRequest(BaseModel):
@@ -55,7 +62,11 @@ def create_app(session_factory: Callable):
                 email=request.email,
                 password_hash=password_hash.hash(request.password),
                 birth_date=request.birth_date,
-                profile=Profile(profile_type=request.profile_type, categories=categories),
+                profile=Profile(
+                    profile_type=request.profile_type,
+                    work_subtype=request.work_subtype,
+                    categories=categories,
+                ),
             )
             session.add(user)
             session.commit()

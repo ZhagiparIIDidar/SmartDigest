@@ -43,6 +43,7 @@ class Profile(Base):
         ForeignKey("users.id"), unique=True, nullable=False
     )
     profile_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    work_subtype: Mapped[str | None] = mapped_column(String(50), nullable=True)
     user: Mapped[User] = relationship(back_populates="profile")
     categories: Mapped[list["Category"]] = relationship(
         secondary=profile_categories,

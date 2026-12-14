@@ -287,3 +287,26 @@ def test_student_profile_gets_default_categories() -> None:
             "study",
             "university_events",
         }
+
+
+def test_working_profile_requires_work_subtype() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    client = TestClient(create_app(sessionmaker(bind=engine)))
+
+    response = client.post(
+        "/auth/register",
+        json={
+            "username": "worker",
+            "email": "worker@example.com",
+            "password": "strong-password",
+            "birth_date": "1990-05-20",
+            "profile_type": "working",
+        },
+    )
+
+    assert response.status_code == 422
