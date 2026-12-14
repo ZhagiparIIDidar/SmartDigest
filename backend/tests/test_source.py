@@ -8,3 +8,13 @@ def test_mock_source_returns_chats_in_common_format() -> None:
     assert all(chat.id for chat in chats)
     assert all(chat.name for chat in chats)
     assert all(chat.source == "mock" for chat in chats)
+
+
+def test_mock_source_returns_messages_in_common_format() -> None:
+    messages = MockSource().get_messages("study")
+
+    assert messages
+    assert all(message.chat_id == "study" for message in messages)
+    assert all(message.author for message in messages)
+    assert all(message.text for message in messages)
+    assert all(message.created_at for message in messages)
