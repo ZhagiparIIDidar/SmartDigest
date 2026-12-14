@@ -17,3 +17,12 @@ def test_empty_and_whitespace_messages_are_dropped() -> None:
 def test_greetings_are_dropped_by_content_filter() -> None:
     assert passes_content_filter("привет") is False
     assert passes_content_filter("как дела") is False
+
+
+def test_greeting_with_important_content_passes() -> None:
+    assert passes_content_filter("Привет, завтра экзамен") is True
+
+
+def test_greeting_filter_ignores_case_and_punctuation() -> None:
+    assert passes_content_filter("ПРИВЕТ!!!") is False
+    assert passes_content_filter("  Как Дела? ") is False
