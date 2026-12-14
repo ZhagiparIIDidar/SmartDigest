@@ -1,4 +1,6 @@
-from sqlalchemy import create_engine
+import pytest
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.db.models import Base, User
@@ -23,3 +25,34 @@ def test_user_can_be_saved_and_found_by_username() -> None:
         assert found_user is not None
         assert found_user.id == user.id
         assert found_user.username == "student"
+
+
+def test_duplicate_username_cannot_be_saved() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        repository = UserRepository(session)
+        repository.add(
+            User(
+                username="student",
+                email="student@example.com",
+                password_hash="hashed-password",
+            )
+        )
+
+        session.add(
+            User(
+                username="student",
+                email="another@example.com",
+                password_hash="another-hashed-password",
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+        session.rollback()
+        user_count = session.scalar(select(func.count()).select_from(User))
+
+        assert user_count == 1
