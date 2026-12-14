@@ -1,0 +1,58 @@
+# ---------- Секреты и окружение ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------- Python / FastAPI ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------- Базы данных ----------
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+pgdata/
+postgres_data/
+
+# ---------- Node / Vue ----------
+node_modules/
+dist/
+.vite/
+.cache/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.local
+
+# ---------- Docker ----------
+docker-compose.override.yml
+
+# ---------- Логи и временные файлы ----------
+*.log
+logs/
+tmp/
+*.tmp
+
+# ---------- Сессии мессенджеров (Telethon и др.) ----------
+*.session
+*.session-journal
+
+# ---------- Редакторы и ОС ----------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
