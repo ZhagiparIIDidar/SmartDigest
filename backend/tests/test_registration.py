@@ -67,3 +67,26 @@ def test_registered_password_is_stored_as_a_hash() -> None:
         user = session.query(User).filter_by(username="student").one()
         assert user.password_hash != "strong-password"
         assert PasswordHash.recommended().verify("strong-password", user.password_hash)
+
+
+def test_weak_password_is_rejected() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    client = TestClient(create_app(sessionmaker(bind=engine)))
+
+    response = client.post(
+        "/auth/register",
+        json={
+            "username": "student",
+            "email": "student@example.com",
+            "password": "short",
+            "birth_date": "2005-05-20",
+            "profile_type": "student",
+        },
+    )
+
+    assert response.status_code == 422

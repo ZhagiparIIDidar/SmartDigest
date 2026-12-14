@@ -2,7 +2,7 @@ from datetime import date
 from typing import Callable
 
 from fastapi import FastAPI, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pwdlib import PasswordHash
 
 from backend.app.db.models import Profile, User
@@ -11,7 +11,7 @@ from backend.app.db.models import Profile, User
 class RegistrationRequest(BaseModel):
     username: str
     email: str
-    password: str
+    password: str = Field(min_length=8)
     birth_date: date
     profile_type: str
 
