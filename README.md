@@ -86,3 +86,44 @@ flowchart LR
 ## 📝 Лицензия
 
 Пока не определена.
+
+## ▶️ Локальный запуск backend
+
+Требуется Python 3.13 или совместимая версия.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+
+$env:DAY_NEWS_DATABASE_URL = "sqlite:///./day_news.db"
+python -m alembic upgrade head
+uvicorn backend.app.asgi:app --reload
+```
+
+После запуска API доступен по адресу `http://127.0.0.1:8000`, документация — `http://127.0.0.1:8000/docs`.
+
+### PostgreSQL в Docker
+
+```powershell
+docker compose up -d postgres
+$env:DAY_NEWS_DATABASE_URL = "postgresql+psycopg://daynews:daynews@localhost:5432/daynews"
+python -m alembic upgrade head
+uvicorn backend.app.asgi:app --reload
+```
+
+Основные команды миграций:
+
+```powershell
+python -m alembic current
+python -m alembic upgrade head
+python -m alembic downgrade -1
+```
+
+Для создания следующей миграции после изменения моделей:
+
+```powershell
+python -m alembic revision --autogenerate -m "описание изменения"
+```
+
+Перед запуском команды проверь `DAY_NEWS_DATABASE_URL`. Миграции применяются отдельно от запуска приложения.
