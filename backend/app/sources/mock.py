@@ -18,7 +18,7 @@ class MockSource:
             raise ValueError(f"Unknown chat: {chat_id}")
         return [
             SourceMessage(
-                id="message-1",
+                id=f"message-{chat_id}",
                 chat_id=chat_id,
                 author="Teacher",
                 text="The exam is tomorrow",
