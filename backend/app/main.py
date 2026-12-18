@@ -1,57 +1,17 @@
-from datetime import date
-from secrets import token_urlsafe
+import os
 from typing import Callable
 
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, field_validator, model_validator
-from pwdlib import PasswordHash
-from sqlalchemy import or_
 
+from backend.app.auth.schemas import LoginRequest, RefreshIntervalRequest, RegistrationRequest
+from backend.app.auth.service import AuthService
 from backend.app.digest import DigestService
-from backend.app.db.models import Category, Profile, User
-from backend.app.db.seed import create_default_categories
+from backend.app.db.models import User
 from backend.app.processing.pipeline import MessagePipeline
 from backend.app.scheduler import DigestScheduler
 from backend.app.sources.mock import MockSource
-
-
-PROFILE_CATEGORIES = {
-    "student": ("tasks", "study", "university_events"),
-    "elderly": ("family", "news", "cooking"),
-    "working": ("work", "clients"),
-}
-
-
-class RegistrationRequest(BaseModel):
-    username: str
-    email: str = Field(pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-    password: str = Field(min_length=8)
-    birth_date: date
-    profile_type: str
-    work_subtype: str | None = None
-
-    @field_validator("birth_date")
-    @classmethod
-    def birth_date_must_not_be_in_the_future(cls, value: date) -> date:
-        if value > date.today():
-            raise ValueError("birth_date must not be in the future")
-        return value
-
-    @model_validator(mode="after")
-    def working_profile_requires_subtype(self):
-        if self.profile_type == "working" and not self.work_subtype:
-            raise ValueError("work_subtype is required for working profile")
-        return self
-
-
-class LoginRequest(BaseModel):
-    login: str
-    password: str
-
-
-class RefreshIntervalRequest(BaseModel):
-    minutes: int
 
 
 class DefaultAgent:
@@ -61,66 +21,41 @@ class DefaultAgent:
 
 def create_app(session_factory: Callable, source=None, pipeline=None, enable_scheduler=False):
     app = FastAPI()
-    password_hash = PasswordHash.recommended()
-    active_tokens: dict[str, int] = {}
+    auth_service = AuthService(session_factory)
     source = source or MockSource()
     pipeline = pipeline or MessagePipeline(DefaultAgent())
     digest_service = DigestService(session_factory, source, pipeline)
     scheduler = DigestScheduler(digest_service) if enable_scheduler else None
 
+    cors_origins = os.getenv("DAY_NEWS_CORS_ORIGINS", "http://localhost:5173").split(",")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[origin.strip() for origin in cors_origins],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
     @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
     def register(request: RegistrationRequest) -> dict[str, str | int]:
-        with session_factory() as session:
-            create_default_categories(session)
-            categories = session.query(Category).filter(
-                Category.name.in_(PROFILE_CATEGORIES.get(request.profile_type, ()))
-            ).all()
-            user = User(
-                username=request.username,
-                email=request.email,
-                password_hash=password_hash.hash(request.password),
-                birth_date=request.birth_date,
-                profile=Profile(
-                    profile_type=request.profile_type,
-                    work_subtype=request.work_subtype,
-                    categories=categories,
-                ),
-            )
-            session.add(user)
-            session.commit()
-            session.refresh(user)
-            if scheduler is not None:
-                scheduler.schedule_user(user.id)
-            return {
-                "id": user.id,
-                "username": user.username,
-                "profile_type": request.profile_type,
-            }
+        result = auth_service.register(request)
+        if scheduler is not None:
+            scheduler.schedule_user(int(result["id"]))
+        return result
 
     @app.post("/auth/login")
     def login(request: LoginRequest) -> dict[str, str | int]:
-        with session_factory() as session:
-            user = (
-                session.query(User)
-                .filter(or_(User.username == request.login, User.email == request.login))
-                .one_or_none()
-            )
-            if user is None or not password_hash.verify(request.password, user.password_hash):
-                raise HTTPException(status_code=401, detail="Invalid credentials")
-            access_token = token_urlsafe(32)
-            active_tokens[access_token] = user.id
-            return {
-                "id": user.id,
-                "username": user.username,
-                "access_token": access_token,
-            }
+        try:
+            return auth_service.login(request.login, request.password)
+        except ValueError as error:
+            raise HTTPException(status_code=401, detail=str(error)) from error
 
     bearer = HTTPBearer()
 
     def authenticated_user_id(
         credentials: HTTPAuthorizationCredentials = Depends(bearer),
     ) -> int:
-        user_id = active_tokens.get(credentials.credentials)
+        user_id = auth_service.user_id_from_token(credentials.credentials)
         if user_id is None:
             raise HTTPException(status_code=401, detail="Invalid token")
         return user_id
@@ -129,11 +64,10 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
     def current_user(
         user_id: int = Depends(authenticated_user_id),
     ) -> dict[str, str]:
-        with session_factory() as session:
-            user = session.get(User, user_id)
-            if user is None:
-                raise HTTPException(status_code=401, detail="Invalid token")
-            return {"id": str(user.id), "username": user.username}
+        try:
+            return auth_service.get_current_user(user_id)
+        except ValueError as error:
+            raise HTTPException(status_code=401, detail=str(error)) from error
 
     @app.get("/chats")
     def list_chats(user_id: int = Depends(authenticated_user_id)) -> list[dict[str, str | int]]:
