@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.app.auth.schemas import LoginRequest, RefreshIntervalRequest, RegistrationRequest
 from backend.app.auth.service import AuthService
-from backend.app.digest import DigestService
+from backend.app.core.digest import DigestService
 from backend.app.db.models import User
 from backend.app.processing.pipeline import MessagePipeline
 from backend.app.scheduler import DigestScheduler
