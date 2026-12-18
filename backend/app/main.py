@@ -12,6 +12,7 @@ from backend.app.digest import DigestService
 from backend.app.db.models import Category, Profile, User
 from backend.app.db.seed import create_default_categories
 from backend.app.processing.pipeline import MessagePipeline
+from backend.app.scheduler import DigestScheduler
 from backend.app.sources.mock import MockSource
 
 
@@ -58,13 +59,14 @@ class DefaultAgent:
         return {"category": "news", "importance": "medium"}
 
 
-def create_app(session_factory: Callable, source=None, pipeline=None):
+def create_app(session_factory: Callable, source=None, pipeline=None, enable_scheduler=False):
     app = FastAPI()
     password_hash = PasswordHash.recommended()
     active_tokens: dict[str, int] = {}
     source = source or MockSource()
     pipeline = pipeline or MessagePipeline(DefaultAgent())
     digest_service = DigestService(session_factory, source, pipeline)
+    scheduler = DigestScheduler(digest_service) if enable_scheduler else None
 
     @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
     def register(request: RegistrationRequest) -> dict[str, str | int]:
@@ -87,6 +89,8 @@ def create_app(session_factory: Callable, source=None, pipeline=None):
             session.add(user)
             session.commit()
             session.refresh(user)
+            if scheduler is not None:
+                scheduler.schedule_user(user.id)
             return {
                 "id": user.id,
                 "username": user.username,
@@ -166,6 +170,17 @@ def create_app(session_factory: Callable, source=None, pipeline=None):
             digest_service.set_refresh_interval(user_id, request.minutes)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
+        if scheduler is not None:
+            scheduler.schedule_user(user_id)
         return {"minutes": request.minutes}
+
+    if scheduler is not None:
+        @app.on_event("startup")
+        def start_digest_scheduler():
+            scheduler.start()
+
+        @app.on_event("shutdown")
+        def stop_digest_scheduler():
+            scheduler.shutdown()
 
     return app
