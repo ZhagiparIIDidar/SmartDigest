@@ -259,6 +259,38 @@ def test_protected_address_requires_authentication() -> None:
     assert response.status_code == 401
 
 
+def test_authenticated_user_can_access_current_user() -> None:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    client = TestClient(create_app(sessionmaker(bind=engine)))
+    client.post(
+        "/auth/register",
+        json={
+            "username": "student",
+            "email": "student@example.com",
+            "password": "strong-password",
+            "birth_date": "2005-05-20",
+            "profile_type": "student",
+        },
+    )
+    login = client.post(
+        "/auth/login",
+        json={"login": "student", "password": "strong-password"},
+    )
+
+    response = client.get(
+        "/auth/me",
+        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "student"
+
+
 def test_student_profile_gets_default_categories() -> None:
     engine = create_engine(
         "sqlite://",

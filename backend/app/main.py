@@ -49,6 +49,7 @@ class LoginRequest(BaseModel):
 def create_app(session_factory: Callable):
     app = FastAPI()
     password_hash = PasswordHash.recommended()
+    active_tokens: dict[str, int] = {}
 
     @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
     def register(request: RegistrationRequest) -> dict[str, str | int]:
@@ -87,7 +88,13 @@ def create_app(session_factory: Callable):
             )
             if user is None or not password_hash.verify(request.password, user.password_hash):
                 raise HTTPException(status_code=401, detail="Invalid credentials")
-            return {"id": user.id, "username": user.username}
+            access_token = token_urlsafe(32)
+            active_tokens[access_token] = user.id
+            return {
+                "id": user.id,
+                "username": user.username,
+                "access_token": access_token,
+            }
 
     bearer = HTTPBearer()
 
@@ -95,6 +102,13 @@ def create_app(session_factory: Callable):
     def current_user(
         credentials: HTTPAuthorizationCredentials = Depends(bearer),
     ) -> dict[str, str]:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        user_id = active_tokens.get(credentials.credentials)
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+        with session_factory() as session:
+            user = session.get(User, user_id)
+            if user is None:
+                raise HTTPException(status_code=401, detail="Invalid token")
+            return {"id": str(user.id), "username": user.username}
 
     return app
