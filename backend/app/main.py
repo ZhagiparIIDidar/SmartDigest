@@ -8,8 +8,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from pwdlib import PasswordHash
 from sqlalchemy import or_
 
+from backend.app.digest import DigestService
 from backend.app.db.models import Category, Profile, User
 from backend.app.db.seed import create_default_categories
+from backend.app.processing.pipeline import MessagePipeline
+from backend.app.sources.mock import MockSource
 
 
 PROFILE_CATEGORIES = {
@@ -46,10 +49,22 @@ class LoginRequest(BaseModel):
     password: str
 
 
-def create_app(session_factory: Callable):
+class RefreshIntervalRequest(BaseModel):
+    minutes: int
+
+
+class DefaultAgent:
+    def analyze(self, text: str) -> dict[str, str]:
+        return {"category": "news", "importance": "medium"}
+
+
+def create_app(session_factory: Callable, source=None, pipeline=None):
     app = FastAPI()
     password_hash = PasswordHash.recommended()
     active_tokens: dict[str, int] = {}
+    source = source or MockSource()
+    pipeline = pipeline or MessagePipeline(DefaultAgent())
+    digest_service = DigestService(session_factory, source, pipeline)
 
     @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
     def register(request: RegistrationRequest) -> dict[str, str | int]:
@@ -98,17 +113,59 @@ def create_app(session_factory: Callable):
 
     bearer = HTTPBearer()
 
-    @app.get("/auth/me")
-    def current_user(
+    def authenticated_user_id(
         credentials: HTTPAuthorizationCredentials = Depends(bearer),
-    ) -> dict[str, str]:
+    ) -> int:
         user_id = active_tokens.get(credentials.credentials)
         if user_id is None:
             raise HTTPException(status_code=401, detail="Invalid token")
+        return user_id
+
+    @app.get("/auth/me")
+    def current_user(
+        user_id: int = Depends(authenticated_user_id),
+    ) -> dict[str, str]:
         with session_factory() as session:
             user = session.get(User, user_id)
             if user is None:
                 raise HTTPException(status_code=401, detail="Invalid token")
             return {"id": str(user.id), "username": user.username}
+
+    @app.get("/chats")
+    def list_chats(user_id: int = Depends(authenticated_user_id)) -> list[dict[str, str | int]]:
+        return digest_service.sync_source_chats()
+
+    @app.post("/subscriptions/{chat_id}", status_code=status.HTTP_201_CREATED)
+    def subscribe(chat_id: int, user_id: int = Depends(authenticated_user_id)):
+        try:
+            digest_service.subscribe(user_id, chat_id)
+        except ValueError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+        return {"chat_id": chat_id, "subscribed": True}
+
+    @app.delete("/subscriptions/{chat_id}")
+    def unsubscribe(chat_id: int, user_id: int = Depends(authenticated_user_id)):
+        digest_service.unsubscribe(user_id, chat_id)
+        return {"chat_id": chat_id, "subscribed": False}
+
+    @app.get("/digest")
+    def get_digest(user_id: int = Depends(authenticated_user_id)):
+        return digest_service.get_digest(user_id)
+
+    @app.post("/digest/refresh")
+    def refresh_digest(user_id: int = Depends(authenticated_user_id)):
+        imported = digest_service.refresh_user(user_id)
+        return {"imported": imported, "digest": digest_service.get_digest(user_id)}
+
+    @app.put("/settings/refresh-interval")
+    def set_refresh_interval(
+        request: RefreshIntervalRequest,
+        user_id: int = Depends(authenticated_user_id),
+    ):
+        try:
+            digest_service.set_refresh_interval(user_id, request.minutes)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return {"minutes": request.minutes}
 
     return app

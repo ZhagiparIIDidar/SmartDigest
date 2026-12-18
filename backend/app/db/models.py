@@ -44,6 +44,7 @@ class Profile(Base):
     )
     profile_type: Mapped[str] = mapped_column(String(50), nullable=False)
     work_subtype: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    refresh_interval_minutes: Mapped[int] = mapped_column(default=60, nullable=False)
     user: Mapped[User] = relationship(back_populates="profile")
     categories: Mapped[list["Category"]] = relationship(
         secondary=profile_categories,
@@ -57,6 +58,7 @@ class Chat(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     source: Mapped[str] = mapped_column(String(50), nullable=False)
+    source_chat_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     subscriptions: Mapped[list["Subscription"]] = relationship(
         back_populates="chat",
     )
@@ -89,6 +91,9 @@ class Message(Base):
     __tablename__ = "messages"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    source_message_id: Mapped[str | None] = mapped_column(
+        String(255), unique=True, nullable=True
+    )
     chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id"), nullable=False)
     category_id: Mapped[int] = mapped_column(
         ForeignKey("categories.id"), nullable=False
@@ -97,5 +102,6 @@ class Message(Base):
     text: Mapped[str] = mapped_column(String(5000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     importance: Mapped[str] = mapped_column(String(20), nullable=False)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     chat: Mapped[Chat] = relationship()
     category: Mapped[Category] = relationship(back_populates="messages")
