@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Awaitable, Callable
@@ -25,7 +26,7 @@ class TelegramSource:
     ) -> None:
         self.config = config
         self._client = client
-        self._runner = runner or asyncio.run
+        self._runner = runner or _PersistentLoopRunner()
 
     def _get_client(self):
         if self._client is None:
@@ -38,26 +39,28 @@ class TelegramSource:
             )
         return self._client
 
-    def _ensure_connected(self) -> Any:
+    async def _ensure_connected(self) -> Any:
         client = self._get_client()
         is_connected = getattr(client, "is_connected", None)
         if callable(is_connected) and not is_connected():
-            self._runner(client.start())
+            await client.start()
         return client
 
     def list_chats(self) -> list[SourceChat]:
-        dialogs = self._runner(self._ensure_connected().get_dialogs())
+        return self._runner(self._list_chats())
+
+    async def _list_chats(self) -> list[SourceChat]:
+        client = await self._ensure_connected()
+        dialogs = await client.get_dialogs()
         return [
-            self._map_dialog(dialog)
+            await self._map_dialog(client, dialog)
             for dialog in dialogs
             if getattr(dialog, "is_group", False)
         ]
 
-    def _map_dialog(self, dialog: Any) -> SourceChat:
+    async def _map_dialog(self, client: Any, dialog: Any) -> SourceChat:
         entity = getattr(dialog, "entity", dialog)
-        avatar = self._runner(
-            self._ensure_connected().download_profile_photo(entity, file=bytes)
-        )
+        avatar = await client.download_profile_photo(entity, file=bytes)
         return SourceChat(
             id=str(dialog.id),
             name=dialog.name or str(dialog.id),
@@ -67,11 +70,11 @@ class TelegramSource:
         )
 
     def get_messages(self, chat_id: str) -> list[SourceMessage]:
-        messages = self._runner(
-            self._ensure_connected().get_messages(
-                int(chat_id), limit=self.config.message_limit
-            )
-        )
+        return self._runner(self._get_messages(chat_id))
+
+    async def _get_messages(self, chat_id: str) -> list[SourceMessage]:
+        client = await self._ensure_connected()
+        messages = await client.get_messages(int(chat_id), limit=self.config.message_limit)
         result = []
         for message in messages:
             text = getattr(message, "message", None) or getattr(message, "text", None)
@@ -105,3 +108,24 @@ class TelegramSource:
             if part
         )
         return full_name or str(getattr(message, "sender_id", "unknown"))
+
+
+class _PersistentLoopRunner:
+    def __init__(self) -> None:
+        self._ready = threading.Event()
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._thread = threading.Thread(target=self._run_loop, daemon=True)
+        self._thread.start()
+        self._ready.wait()
+
+    def _run_loop(self) -> None:
+        self._loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self._loop)
+        self._ready.set()
+        self._loop.run_forever()
+
+    def __call__(self, coroutine: Awaitable[Any]) -> Any:
+        if self._loop is None:
+            raise RuntimeError("Telegram event loop is not ready")
+        future = asyncio.run_coroutine_threadsafe(coroutine, self._loop)
+        return future.result()

@@ -67,3 +67,13 @@ def test_telegram_adapter_returns_group_avatar_bytes() -> None:
     chats = source.list_chats()
 
     assert chats[0].avatar == b"fake-avatar"
+
+
+def test_telegram_adapter_reuses_one_event_loop_for_multiple_requests() -> None:
+    source = TelegramSource(
+        TelegramConfig(123, "hash", "session"),
+        client=FakeClient(),
+    )
+
+    assert len(source.list_chats()) == 1
+    assert len(source.list_chats()) == 1
