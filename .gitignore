@@ -45,6 +45,7 @@ docker-compose.override.yml
 logs/
 tmp/
 *.tmp
+media/
 
 # ---------- Сессии мессенджеров (Telethon и др.) ----------
 *.session
