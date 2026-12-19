@@ -48,15 +48,23 @@ class TelegramSource:
     def list_chats(self) -> list[SourceChat]:
         dialogs = self._runner(self._ensure_connected().get_dialogs())
         return [
-            SourceChat(
-                id=str(dialog.id),
-                name=dialog.name or str(dialog.id),
-                source="telegram",
-                is_group=True,
-            )
+            self._map_dialog(dialog)
             for dialog in dialogs
             if getattr(dialog, "is_group", False)
         ]
+
+    def _map_dialog(self, dialog: Any) -> SourceChat:
+        entity = getattr(dialog, "entity", dialog)
+        avatar = self._runner(
+            self._ensure_connected().download_profile_photo(entity, file=bytes)
+        )
+        return SourceChat(
+            id=str(dialog.id),
+            name=dialog.name or str(dialog.id),
+            source="telegram",
+            is_group=True,
+            avatar=avatar,
+        )
 
     def get_messages(self, chat_id: str) -> list[SourceMessage]:
         messages = self._runner(

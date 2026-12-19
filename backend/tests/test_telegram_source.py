@@ -38,6 +38,9 @@ class FakeClient:
         assert limit == 25
         return [FakeMessage()]
 
+    async def download_profile_photo(self, entity, file):
+        return b"fake-avatar"
+
 
 def test_telegram_adapter_returns_only_group_chats_and_text_messages() -> None:
     source = TelegramSource(
@@ -53,3 +56,14 @@ def test_telegram_adapter_returns_only_group_chats_and_text_messages() -> None:
     assert messages[0].id == "telegram:100:7"
     assert messages[0].author == "teacher"
     assert messages[0].text == "Exam tomorrow"
+
+
+def test_telegram_adapter_returns_group_avatar_bytes() -> None:
+    source = TelegramSource(
+        TelegramConfig(123, "hash", "session"),
+        client=FakeClient(),
+    )
+
+    chats = source.list_chats()
+
+    assert chats[0].avatar == b"fake-avatar"

@@ -75,6 +75,7 @@ class Chat(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     source: Mapped[str] = mapped_column(String(50), nullable=False)
     source_chat_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    avatar_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     subscriptions: Mapped[list["Subscription"]] = relationship(
         back_populates="chat",
     )

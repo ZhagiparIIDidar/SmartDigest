@@ -10,10 +10,13 @@ IMPORTANCE_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
 class DigestService:
-    def __init__(self, session_factory: Callable, source: Any, pipeline: Any) -> None:
+    def __init__(
+        self, session_factory: Callable, source: Any, pipeline: Any, avatar_storage=None
+    ) -> None:
         self.session_factory = session_factory
         self.source = source
         self.pipeline = pipeline
+        self.avatar_storage = avatar_storage
 
     def refresh_user(self, user_id: int) -> int:
         imported = 0
@@ -113,12 +116,21 @@ class DigestService:
                     )
                     session.add(chat)
                     session.flush()
+                if source_chat.avatar and self.avatar_storage is not None:
+                    chat.avatar_path = self.avatar_storage.save(
+                        f"{source_chat.source}:{source_chat.id}", source_chat.avatar
+                    )
                 result.append(
                     {
                         "id": chat.id,
                         "name": chat.name,
                         "source": chat.source,
                         "subscribed": chat.id in subscribed_ids,
+                        "avatar_url": (
+                            self.avatar_storage.url(chat.avatar_path)
+                            if chat.avatar_path and self.avatar_storage is not None
+                            else None
+                        ),
                     }
                 )
             session.commit()

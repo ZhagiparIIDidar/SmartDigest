@@ -270,3 +270,38 @@ def test_api_updates_refresh_interval_and_unsubscribes() -> None:
 
     assert removed.status_code == 200
     assert removed.json()["subscribed"] is False
+
+
+def test_chat_avatar_is_saved_and_exposed_as_url(tmp_path) -> None:
+    engine, session_factory = make_session_factory()
+
+    class AvatarSource(FakeSource):
+        def list_chats(self):
+            return [
+                type(
+                    "SourceChat",
+                    (),
+                    {
+                        "id": "selected",
+                        "name": "Selected",
+                        "source": "mock",
+                        "is_group": True,
+                        "avatar": b"fake-avatar",
+                    },
+                )()
+            ]
+
+    from backend.app.core.digest import DigestService
+    from backend.app.media import AvatarStorage
+
+    service = DigestService(
+        session_factory,
+        AvatarSource(),
+        FakePipeline(),
+        avatar_storage=AvatarStorage(tmp_path),
+    )
+
+    chats = service.sync_source_chats()
+
+    assert chats[0]["avatar_url"].startswith("/media/chat-avatars/")
+    assert list(tmp_path.glob("*.jpg"))

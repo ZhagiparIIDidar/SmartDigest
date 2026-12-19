@@ -9,6 +9,7 @@ class SourceChat:
     name: str
     source: str
     is_group: bool
+    avatar: bytes | None = None
 
 
 @dataclass(frozen=True)

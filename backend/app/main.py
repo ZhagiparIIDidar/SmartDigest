@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import Callable
 
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -15,6 +16,7 @@ from backend.app.auth.schemas import (
 from backend.app.auth.service import AuthService
 from backend.app.core.digest import DigestService
 from backend.app.db.models import User
+from backend.app.media import AvatarStorage
 from backend.app.processing.pipeline import MessagePipeline
 from backend.app.scheduler import DigestScheduler
 from backend.app.sources.mock import MockSource
@@ -30,7 +32,8 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
     auth_service = AuthService(session_factory)
     source = source or MockSource()
     pipeline = pipeline or MessagePipeline(DefaultAgent())
-    digest_service = DigestService(session_factory, source, pipeline)
+    avatar_storage = AvatarStorage(Path(os.getenv("DAY_NEWS_MEDIA_ROOT", "media")) / "chat-avatars")
+    digest_service = DigestService(session_factory, source, pipeline, avatar_storage)
     scheduler = DigestScheduler(digest_service) if enable_scheduler else None
 
     cors_origins = os.getenv("DAY_NEWS_CORS_ORIGINS", "http://localhost:5173").split(",")
@@ -41,6 +44,9 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/media/chat-avatars", StaticFiles(directory=str(avatar_storage.root)), name="chat-avatars")
 
     @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
     def register(request: RegistrationRequest) -> dict[str, str | int]:
@@ -87,7 +93,7 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
             raise HTTPException(status_code=401, detail=str(error)) from error
 
     @app.get("/chats")
-    def list_chats(user_id: int = Depends(authenticated_user_id)) -> list[dict[str, str | int | bool]]:
+    def list_chats(user_id: int = Depends(authenticated_user_id)) -> list[dict[str, str | int | bool | None]]:
         return digest_service.sync_source_chats(user_id)
 
     @app.get("/subscriptions")
