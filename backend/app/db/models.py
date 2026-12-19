@@ -51,6 +51,19 @@ class RefreshToken(Base):
     user: Mapped[User] = relationship(back_populates="refresh_tokens")
 
 
+class NoisePattern(Base):
+    __tablename__ = "noise_patterns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    normalized_text: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    pattern_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    match_count: Mapped[int] = mapped_column(default=0, nullable=False)
+    confidence: Mapped[float] = mapped_column(default=1.0, nullable=False)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Profile(Base):
     __tablename__ = "profiles"
 

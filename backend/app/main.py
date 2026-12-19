@@ -17,6 +17,7 @@ from backend.app.auth.service import AuthService
 from backend.app.core.digest import DigestService
 from backend.app.db.models import User
 from backend.app.media import AvatarStorage
+from backend.app.processing.noise import NoiseFilter, seed_default_noise_patterns
 from backend.app.processing.pipeline import MessagePipeline
 from backend.app.scheduler import DigestScheduler
 from backend.app.sources.mock import MockSource
@@ -30,8 +31,11 @@ class DefaultAgent:
 def create_app(session_factory: Callable, source=None, pipeline=None, enable_scheduler=False):
     app = FastAPI()
     auth_service = AuthService(session_factory)
+    seed_default_noise_patterns(session_factory)
     source = source or MockSource()
-    pipeline = pipeline or MessagePipeline(DefaultAgent())
+    pipeline = pipeline or MessagePipeline(
+        DefaultAgent(), NoiseFilter(session_factory)
+    )
     avatar_storage = AvatarStorage(Path(os.getenv("DAY_NEWS_MEDIA_ROOT", "media")) / "chat-avatars")
     digest_service = DigestService(session_factory, source, pipeline, avatar_storage)
     scheduler = DigestScheduler(digest_service) if enable_scheduler else None
