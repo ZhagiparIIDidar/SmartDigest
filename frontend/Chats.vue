@@ -10,6 +10,11 @@ const selected = ref([])
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
+const apiBase = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+
+function avatarUrl(chat) {
+  return chat.avatar_url ? apiBase + chat.avatar_url : ''
+}
 
 const saved = ref(new Set())
 
@@ -58,7 +63,9 @@ onMounted(load)
     <p v-if="loading" role="status">Загружаем чаты…</p>
     <form v-else-if="chats.length" @submit.prevent="save">
       <label v-for="chat in chats" :key="chat.id" class="row">
-        <MessagesSquare /> {{ chat.name }}
+        <img v-if="avatarUrl(chat)" class="chat-avatar" :src="avatarUrl(chat)" :alt="''" @error="$event.currentTarget.style.display = 'none'">
+        <MessagesSquare v-else />
+        <span>{{ chat.name }}</span>
         <input v-model="selected" type="checkbox" :value="chat.id" :disabled="saving">
       </label>
       <button class="primary" :disabled="saving">{{ saving ? 'Сохраняем…' : 'Сохранить и открыть дайджест' }} <ArrowRight /></button>
