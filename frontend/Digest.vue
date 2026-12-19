@@ -15,6 +15,9 @@ const labels = {
 }
 const groups = computed(() => Object.entries(digest.value?.categories || {}).filter(([, messages]) => messages.length))
 const visibleGroups = computed(() => groups.value.filter(([key]) => !filter.value || key === filter.value))
+function showAllCategories() {
+  filter.value = ''
+}
 
 async function load(refresh = false) {
   if (busy.value) return
@@ -51,12 +54,6 @@ onMounted(() => load())
     <p v-if="error" role="alert">{{ error }} <button v-if="!digest" @click="load()">Повторить</button></p>
     <p v-if="info" role="status">{{ info }}</p>
     <template v-if="digest">
-      <section v-if="digest.top.length">
-        <h2>Главное</h2>
-        <div class="cards">
-          <Message v-for="item in digest.top" :key="item.id" :message="item" />
-        </div>
-      </section>
       <section v-if="groups.length">
         <h2>По категориям</h2>
         <div class="filters">
@@ -64,6 +61,7 @@ onMounted(() => load())
           <button v-for="[key] in groups" :key="key" :aria-pressed="filter === key" @click="filter = key">
             {{ labels[key] || key }}
           </button>
+          <button type="button" @click="showAllCategories">Добавить категорию</button>
         </div>
         <div v-for="[key, messages] in visibleGroups" :key="key" class="group">
           <h3>{{ labels[key] || key }}</h3>

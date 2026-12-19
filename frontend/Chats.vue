@@ -61,14 +61,19 @@ onMounted(load)
     <p>Выберите группы для дайджеста. Чтобы отписаться, снимите галочку и сохраните выбор.</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="loading" role="status">Загружаем чаты…</p>
-    <form v-else-if="chats.length" @submit.prevent="save">
+    <form v-else-if="chats.length" class="chats-form" @submit.prevent="save">
+      <button class="primary save-top" :disabled="saving">
+        {{ saving ? 'Сохраняем…' : 'Сохранить и открыть дайджест' }} <ArrowRight />
+      </button>
       <label v-for="chat in chats" :key="chat.id" class="row">
         <img v-if="avatarUrl(chat)" class="chat-avatar" :src="avatarUrl(chat)" :alt="''" @error="$event.currentTarget.style.display = 'none'">
         <MessagesSquare v-else />
-        <span>{{ chat.name }}</span>
+        <span class="chat-name">
+          <strong>{{ chat.name }}</strong>
+          <small>{{ chat.source }}</small>
+        </span>
         <input v-model="selected" type="checkbox" :value="chat.id" :disabled="saving">
       </label>
-      <button class="primary" :disabled="saving">{{ saving ? 'Сохраняем…' : 'Сохранить и открыть дайджест' }} <ArrowRight /></button>
     </form>
     <div v-else>
       <p v-if="!error">Доступных групповых чатов пока нет.</p>

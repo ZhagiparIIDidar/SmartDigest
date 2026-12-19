@@ -51,7 +51,11 @@ input, select { width: 100%; min-width: 0; padding: 12px 14px; font-size: 16px; 
 .switch { text-align: center; font-size: 15px }
 .switch a { font-weight: bold; color: #111 }
 .narrow { max-width: 640px; margin: 60px auto; gap: 24px }
-.row { border: 1px solid; padding: 18px; border-radius: 8px; font-size: 17px; cursor: pointer; overflow-wrap: anywhere }
+.row { border: 1px solid; padding: 10px 14px; border-radius: 8px; font-size: 17px; cursor: pointer; overflow-wrap: anywhere }
+.chats-form { gap: 10px }
+.save-top { margin-bottom: 6px }
+.chat-name { display: grid; gap: 2px; min-width: 0 }
+.chat-name small { color: #777; font-size: 13px; font-weight: 400 }
 .chat-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1px solid #ddd }
 .row input { margin: 0 0 0 auto; min-height: 0; width: 21px; height: 21px; accent-color: black; flex-shrink: 0 }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
