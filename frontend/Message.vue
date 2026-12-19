@@ -7,7 +7,7 @@ const format = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short'
 <template>
   <article>
     <div class="meta">
-      <strong>{{ message.author }}</strong>
+      <span><strong>{{ message.author }}</strong><small v-if="message.group_name" class="message-group"> · {{ message.group_name }}</small></span>
       <time :datetime="message.created_at">{{ format.format(new Date(message.created_at)) }}</time>
     </div>
     <p>{{ message.text }}</p>

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, inject, onMounted, ref } from 'vue'
-import { RefreshCw, Inbox } from 'lucide-vue-next'
+import { RefreshCw, Inbox, Plus, X } from 'lucide-vue-next'
 import Message from './Message.vue'
 
 const { api } = inject('session')
@@ -9,14 +9,29 @@ const busy = ref(false)
 const error = ref('')
 const info = ref('')
 const filter = ref('')
+const page = ref(1)
+const hasNext = ref(false)
+const total = ref(0)
+const categoryDialog = ref(false)
+const categoryName = ref('')
+const customCategories = ref(JSON.parse(localStorage.getItem('day-news-custom-categories') || '[]'))
 const labels = {
   tasks: 'Задачи', study: 'Учёба', university_events: 'События вуза',
   family: 'Семья', news: 'Новости', cooking: 'Кулинария', work: 'Работа', clients: 'Клиенты',
 }
 const groups = computed(() => Object.entries(digest.value?.categories || {}).filter(([, messages]) => messages.length))
-const visibleGroups = computed(() => groups.value.filter(([key]) => !filter.value || key === filter.value))
-function showAllCategories() {
-  filter.value = ''
+const visibleGroups = computed(() => customCategories.value.some(item => item.key === filter.value)
+  ? groups.value
+  : groups.value.filter(([key]) => !filter.value || key === filter.value))
+function addCategory() {
+  const name = categoryName.value.trim()
+  if (!name) return
+  const item = { key: `custom:${Date.now()}`, name }
+  customCategories.value.push(item)
+  localStorage.setItem('day-news-custom-categories', JSON.stringify(customCategories.value))
+  filter.value = item.key
+  categoryName.value = ''
+  categoryDialog.value = false
 }
 
 async function load(refresh = false) {
@@ -30,14 +45,22 @@ async function load(refresh = false) {
       digest.value = result.digest
       info.value = 'Загружено сообщений: ' + result.imported
     } else {
-      digest.value = await api.digest()
+      digest.value = await api.digest(page.value, 20)
     }
-    if (!groups.value.some(([key]) => key === filter.value)) filter.value = ''
+    page.value = digest.value.page || page.value
+    hasNext.value = digest.value.has_next || false
+    total.value = digest.value.total || 0
+    if (!groups.value.some(([key]) => key === filter.value) && !customCategories.value.some(item => item.key === filter.value)) filter.value = ''
   } catch (err) {
     error.value = err.message
   } finally {
     busy.value = false
   }
+}
+
+function goToPage(nextPage) {
+  page.value = nextPage
+  load()
 }
 
 onMounted(() => load())
@@ -61,8 +84,10 @@ onMounted(() => load())
           <button v-for="[key] in groups" :key="key" :aria-pressed="filter === key" @click="filter = key">
             {{ labels[key] || key }}
           </button>
-          <button type="button" @click="showAllCategories">Добавить категорию</button>
+          <button type="button" @click="categoryDialog = true"><Plus :size="16" /> Добавить категорию</button>
+          <button v-for="item in customCategories" :key="item.key" :aria-pressed="filter === item.key" @click="filter = item.key">{{ item.name }}</button>
         </div>
+        <p v-if="customCategories.some(item => item.key === filter)" class="category-hint">Новая категория пока не имеет собственной логики и показывает все сообщения.</p>
         <div v-for="[key, messages] in visibleGroups" :key="key" class="group">
           <h3>{{ labels[key] || key }}</h3>
           <div><Message v-for="item in messages" :key="item.id" :message="item" /></div>
@@ -74,6 +99,20 @@ onMounted(() => load())
         <p>Выберите чаты и нажмите «Обновить», чтобы собрать дайджест.</p>
         <RouterLink to="/chats">Выбрать чаты</RouterLink>
       </section>
+      <div v-if="total" class="pagination digest-pagination">
+        <button :disabled="page === 1 || busy" @click="goToPage(page - 1)">Назад</button>
+        <span>Страница {{ page }} · {{ total }} сообщений</span>
+        <button :disabled="!hasNext || busy" @click="goToPage(page + 1)">Вперёд</button>
+      </div>
     </template>
+    <div v-if="categoryDialog" class="modal-backdrop" @click.self="categoryDialog = false">
+      <form class="modal" @submit.prevent="addCategory">
+        <button type="button" class="modal-close" aria-label="Закрыть" @click="categoryDialog = false"><X /></button>
+        <h2>Новая категория</h2>
+        <p>Добавьте название категории. Пока она будет показывать все сообщения.</p>
+        <label>Название<input v-model="categoryName" autofocus placeholder="Например, Проекты" /></label>
+        <button class="primary">Добавить категорию</button>
+      </form>
+    </div>
   </div>
 </template>

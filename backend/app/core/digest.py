@@ -1,9 +1,9 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from backend.app.db.models import Category, Chat, Message, Subscription, User
+from backend.app.db.models import Category, Chat, Message, SourceSyncState, Subscription, User
 
 
 IMPORTANCE_ORDER = {"high": 0, "medium": 1, "low": 2}
@@ -92,8 +92,31 @@ class DigestService:
                 session.add(Subscription(user_id=user_id, chat_id=chat_id))
                 session.commit()
 
-    def sync_source_chats(self, user_id: int | None = None) -> list[dict[str, Any]]:
+    def sync_source_chats(
+        self,
+        user_id: int | None = None,
+        force: bool = False,
+        cache_ttl: timedelta = timedelta(minutes=10),
+    ) -> list[dict[str, Any]]:
         with self.session_factory() as session:
+            source_name = getattr(self.source, "source_name", None)
+            state = session.scalar(
+                select(SourceSyncState).where(SourceSyncState.source == source_name)
+            ) if source_name else None
+            should_fetch = force or state is None or (
+                state.last_synced_at < datetime.now(timezone.utc) - cache_ttl
+            )
+            if not should_fetch and source_name:
+                chats = session.scalars(
+                    select(Chat).where(Chat.source == source_name).order_by(Chat.name)
+                ).all()
+                subscribed_ids = set(
+                    session.scalars(
+                        select(Subscription.chat_id).where(Subscription.user_id == user_id)
+                    ).all()
+                ) if user_id is not None else set()
+                return [self._chat_payload(chat, chat.id in subscribed_ids) for chat in chats]
+
             subscribed_ids = set()
             if user_id is not None:
                 subscribed_ids = set(
@@ -119,25 +142,67 @@ class DigestService:
                     )
                     session.add(chat)
                     session.flush()
+                else:
+                    chat.name = source_chat.name
                 if source_chat.avatar and self.avatar_storage is not None:
                     chat.avatar_path = self.avatar_storage.save(
                         f"{source_chat.source}:{source_chat.id}", source_chat.avatar
                     )
                 result.append(
-                    {
-                        "id": chat.id,
-                        "name": chat.name,
-                        "source": chat.source,
-                        "subscribed": chat.id in subscribed_ids,
-                        "avatar_url": (
-                            self.avatar_storage.url(chat.avatar_path)
-                            if chat.avatar_path and self.avatar_storage is not None
-                            else None
-                        ),
-                    }
+                    self._chat_payload(chat, chat.id in subscribed_ids)
                 )
+            if source_name:
+                if state is None:
+                    state = SourceSyncState(source=source_name, last_synced_at=datetime.now(timezone.utc))
+                    session.add(state)
+                else:
+                    state.last_synced_at = datetime.now(timezone.utc)
             session.commit()
             return result
+
+    def get_chats_page(
+        self, user_id: int, page: int = 1, page_size: int = 20, force: bool = False
+    ) -> dict[str, Any]:
+        page = max(page, 1)
+        page_size = min(max(page_size, 1), 100)
+        self.sync_source_chats(user_id, force=force)
+        with self.session_factory() as session:
+            source_name = getattr(self.source, "source_name", None)
+            query = select(Chat)
+            count_query = select(func.count(Chat.id))
+            if source_name:
+                query = query.where(Chat.source == source_name)
+                count_query = count_query.where(Chat.source == source_name)
+            chats = session.scalars(
+                query.order_by(Chat.name).offset((page - 1) * page_size).limit(page_size)
+            ).all()
+            total = session.scalar(count_query) or 0
+            subscribed_ids = set(
+                session.scalars(
+                    select(Subscription.chat_id).where(Subscription.user_id == user_id)
+                ).all()
+            )
+            items = [self._chat_payload(chat, chat.id in subscribed_ids) for chat in chats]
+            return {
+                "items": items,
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "has_next": page * page_size < total,
+            }
+
+    def _chat_payload(self, chat: Chat, subscribed: bool) -> dict[str, Any]:
+        return {
+            "id": chat.id,
+            "name": chat.name,
+            "source": chat.source,
+            "subscribed": subscribed,
+            "avatar_url": (
+                self.avatar_storage.url(chat.avatar_path)
+                if chat.avatar_path and self.avatar_storage is not None
+                else None
+            ),
+        }
 
     def get_subscriptions(self, user_id: int) -> list[dict[str, Any]]:
         with self.session_factory() as session:
@@ -173,7 +238,9 @@ class DigestService:
                 session.delete(subscription)
                 session.commit()
 
-    def get_digest(self, user_id: int) -> dict[str, Any]:
+    def get_digest(self, user_id: int, page: int = 1, page_size: int = 20) -> dict[str, Any]:
+        page = max(page, 1)
+        page_size = min(max(page_size, 1), 100)
         with self.session_factory() as session:
             query = (
                 select(Message, Category.name)
@@ -185,24 +252,38 @@ class DigestService:
             active_source_name = getattr(self.source, "source_name", None)
             if active_source_name:
                 query = query.where(Chat.source == active_source_name)
-            rows = session.execute(query).all()
+            total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+            rows = session.execute(
+                query.order_by(Message.created_at.desc(), Message.id.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            ).all()
             grouped: dict[str, list[dict[str, Any]]] = {}
             for message, category_name in rows:
                 grouped.setdefault(category_name, []).append(
-                    self._message_payload(message)
+                    self._message_payload(message, category_name)
                 )
             for messages in grouped.values():
                 messages.sort(key=lambda item: IMPORTANCE_ORDER[item["importance"]])
-            return {"categories": grouped, "top": self._top_messages(grouped)}
+            return {
+                "categories": grouped,
+                "top": self._top_messages(grouped),
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "has_next": page * page_size < total,
+            }
 
     @staticmethod
-    def _message_payload(message: Message) -> dict[str, Any]:
+    def _message_payload(message: Message, category_name: str | None = None) -> dict[str, Any]:
         return {
             "id": message.id,
             "text": message.text,
             "author": message.author,
             "importance": message.importance,
             "created_at": message.created_at.isoformat(),
+            "group_name": message.chat.name if message.chat is not None else None,
+            "category": category_name,
         }
 
     @staticmethod

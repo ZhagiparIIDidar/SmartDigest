@@ -6,6 +6,10 @@ import { ArrowRight, MessagesSquare } from 'lucide-vue-next'
 const { api, user } = inject('session')
 const router = useRouter()
 const chats = ref([])
+const page = ref(1)
+const pageSize = 20
+const hasNext = ref(false)
+const total = ref(0)
 const selected = ref([])
 const loading = ref(true)
 const saving = ref(false)
@@ -18,11 +22,15 @@ function avatarUrl(chat) {
 
 const saved = ref(new Set())
 
-async function load() {
+async function load(targetPage = 1) {
   error.value = ''
   loading.value = true
   try {
-    chats.value = await api.chats()
+    const result = await api.chats(targetPage, pageSize)
+    chats.value = result.items
+    page.value = result.page
+    hasNext.value = result.has_next
+    total.value = result.total
     selected.value = chats.value.filter(chat => chat.subscribed).map(chat => chat.id)
     saved.value = new Set(selected.value)
   } catch (err) {
@@ -31,6 +39,9 @@ async function load() {
     loading.value = false
   }
 }
+
+function previousPage() { if (page.value > 1) load(page.value - 1) }
+function nextPage() { if (hasNext.value) load(page.value + 1) }
 
 async function save() {
   if (saving.value) return
@@ -74,11 +85,16 @@ onMounted(load)
         </span>
         <input v-model="selected" type="checkbox" :value="chat.id" :disabled="saving">
       </label>
+      <div class="pagination">
+        <button type="button" :disabled="page === 1 || loading" @click="previousPage">Назад</button>
+        <span>Страница {{ page }} · {{ total }} групп</span>
+        <button type="button" :disabled="!hasNext || loading" @click="nextPage">Вперёд</button>
+      </div>
     </form>
     <div v-else>
       <p v-if="!error">Доступных групповых чатов пока нет.</p>
       <button class="primary" @click="load">Повторить</button>
     </div>
-    <small>Отметки подписок сохраняются в этом браузере.</small>
+    <small>Подписки сохраняются на сервере. Список групп кэшируется, чтобы переходы между страницами не запускали новую загрузку.</small>
   </section>
 </template>

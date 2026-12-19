@@ -44,9 +44,10 @@ export function createApi(getToken, onExpired, getRefreshToken = () => null, set
     refreshToken: refreshToken => request('/auth/refresh', 'POST', { refresh_token: refreshToken }),
     logout: refreshToken => request('/auth/logout', 'POST', { refresh_token: refreshToken }),
     me: () => request('/auth/me'),
-    chats: () => request('/chats'),
+    chats: (page = 1, pageSize = 20, refresh = false) =>
+      request(`/chats?page=${page}&page_size=${pageSize}&refresh=${refresh}`),
     subscribe: (id, enabled) => request('/subscriptions/' + id, enabled ? 'POST' : 'DELETE'),
-    digest: () => request('/digest'),
+    digest: (page = 1, pageSize = 20) => request(`/digest?page=${page}&page_size=${pageSize}`),
     refresh: () => request('/digest/refresh', 'POST'),
     interval: minutes => request('/settings/refresh-interval', 'PUT', { minutes }),
   }

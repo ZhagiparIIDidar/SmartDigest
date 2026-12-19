@@ -58,6 +58,17 @@ input, select { width: 100%; min-width: 0; padding: 12px 14px; font-size: 16px; 
 .chat-name small { color: #777; font-size: 13px; font-weight: 400 }
 .chat-avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex-shrink: 0; border: 1px solid #ddd }
 .row input { margin: 0 0 0 auto; min-height: 0; width: 21px; height: 21px; accent-color: black; flex-shrink: 0 }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 24px }
+.message-group { color: #777 }
+.category-hint { margin: -12px 0 18px; font-size: 14px }
+.pro-button { display: flex; align-items: center; gap: 5px; border: 1px solid #111; padding: 6px 10px; border-radius: 999px }
+.modal-backdrop { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .55) }
+.modal { position: relative; width: min(100%, 460px); display: grid; gap: 18px; padding: 32px; background: white; border: 1px solid; border-radius: 16px; box-shadow: 8px 8px #111 }
+.modal h2 { font-size: 34px }
+.modal-close { position: absolute; top: 12px; right: 12px; border: 0; padding: 6px }
+.subscription-modal ul { margin: 0; padding-left: 22px; display: grid; gap: 9px }
+.eyebrow { font-size: 13px; letter-spacing: .12em; font-weight: bold; color: #111 }
+.subscription-modal small { text-align: center }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
 legend { font-size: 21px; font-weight: bold; padding: 0 }
 fieldset .row { margin-top: 12px }

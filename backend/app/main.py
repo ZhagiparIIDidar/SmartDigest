@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from typing import Callable
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -97,8 +97,15 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
             raise HTTPException(status_code=401, detail=str(error)) from error
 
     @app.get("/chats")
-    def list_chats(user_id: int = Depends(authenticated_user_id)) -> list[dict[str, str | int | bool | None]]:
-        return digest_service.sync_source_chats(user_id)
+    def list_chats(
+        page: int | None = Query(None, ge=1),
+        page_size: int = Query(20, ge=1, le=100),
+        refresh: bool = False,
+        user_id: int = Depends(authenticated_user_id),
+    ):
+        if page is None:
+            return digest_service.sync_source_chats(user_id, force=refresh)
+        return digest_service.get_chats_page(user_id, page, page_size, force=refresh)
 
     @app.get("/subscriptions")
     def list_subscriptions(user_id: int = Depends(authenticated_user_id)):
@@ -118,8 +125,12 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
         return {"chat_id": chat_id, "subscribed": False}
 
     @app.get("/digest")
-    def get_digest(user_id: int = Depends(authenticated_user_id)):
-        return digest_service.get_digest(user_id)
+    def get_digest(
+        page: int = Query(1, ge=1),
+        page_size: int = Query(20, ge=1, le=100),
+        user_id: int = Depends(authenticated_user_id),
+    ):
+        return digest_service.get_digest(user_id, page, page_size)
 
     @app.post("/digest/refresh")
     def refresh_digest(user_id: int = Depends(authenticated_user_id)):

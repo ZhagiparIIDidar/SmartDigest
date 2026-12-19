@@ -1,7 +1,10 @@
 <script setup>
 import { inject } from 'vue'
-import { Newspaper, Settings, LogOut } from 'lucide-vue-next'
+import { Newspaper, Settings, LogOut, Sparkles } from 'lucide-vue-next'
+import { ref } from 'vue'
+import SubscriptionModal from './SubscriptionModal.vue'
 const { user, logout, sessionError } = inject('session')
+const subscriptionOpen = ref(false)
 </script>
 
 <template>
@@ -13,6 +16,7 @@ const { user, logout, sessionError } = inject('session')
       <nav v-if="user">
         <RouterLink to="/digest">Дайджест</RouterLink>
         <RouterLink to="/chats">Чаты</RouterLink>
+        <button class="pro-button" @click="subscriptionOpen = true"><Sparkles :size="17" /> Pro</button>
         <RouterLink to="/settings" aria-label="Настройки"><Settings /></RouterLink>
         <button class="icon" aria-label="Выйти" title="Выйти" @click="logout"><LogOut /></button>
       </nav>
@@ -25,4 +29,5 @@ const { user, logout, sessionError } = inject('session')
     </section>
     <RouterView v-else :key="$route.path" />
   </main>
+  <SubscriptionModal :open="subscriptionOpen" @close="subscriptionOpen = false" />
 </template>

@@ -94,6 +94,16 @@ class Chat(Base):
     )
 
 
+class SourceSyncState(Base):
+    __tablename__ = "source_sync_states"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    last_synced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+
 class Subscription(Base):
     __tablename__ = "subscriptions"
     __table_args__ = (UniqueConstraint("user_id", "chat_id"),)
