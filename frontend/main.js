@@ -21,27 +21,37 @@ const router = createRouter({
 })
 
 const token = ref(localStorage.getItem('access_token'))
+const refreshToken = ref(localStorage.getItem('refresh_token'))
 const user = ref(null)
 const sessionError = ref('')
 const notice = ref('')
 
 function logout() {
   token.value = null
+  refreshToken.value = null
   user.value = null
   localStorage.removeItem('access_token')
+  localStorage.removeItem('refresh_token')
   router.replace('/login')
 }
 
 const api = createApi(() => token.value, () => {
   if (token.value) notice.value = 'Сеанс завершён. Войдите снова.'
   logout()
+}, () => refreshToken.value, result => {
+  token.value = result.access_token
+  refreshToken.value = result.refresh_token
+  localStorage.setItem('access_token', token.value)
+  localStorage.setItem('refresh_token', refreshToken.value)
 })
 
 async function login(name, password) {
   const result = await api.login(name, password)
   if (!result.access_token) throw new Error('Сервер не вернул токен доступа.')
   token.value = result.access_token
+  refreshToken.value = result.refresh_token
   localStorage.setItem('access_token', token.value)
+  localStorage.setItem('refresh_token', refreshToken.value)
   notice.value = ''
   await router.replace('/chats')
 }

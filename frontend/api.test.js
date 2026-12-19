@@ -26,6 +26,26 @@ test('401 завершает сеанс, 422 показывает причину
   assert.equal(expire.mock.callCount(), 1)
 })
 
+test('refresh token обновляет access token и повторяет исходный запрос', async t => {
+  let calls = 0
+  const setTokens = t.mock.fn()
+  const api = createApi(() => 'old-token', () => {}, () => 'refresh-token', setTokens)
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls += 1
+    if (url.endsWith('/auth/refresh')) {
+      return Response.json({ access_token: 'new-token', refresh_token: 'new-refresh' })
+    }
+    if (calls === 1) return Response.json({ detail: 'expired' }, { status: 401 })
+    return Response.json({ username: 'student' })
+  })
+
+  const result = await api.me()
+
+  assert.equal(result.username, 'student')
+  assert.equal(setTokens.mock.callCount(), 1)
+  assert.equal(setTokens.mock.calls[0].arguments[0].access_token, 'new-token')
+})
+
 test('подписки, обновление и частота используют методы из контракта', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}))
   const api = createApi(() => 'token', () => {})

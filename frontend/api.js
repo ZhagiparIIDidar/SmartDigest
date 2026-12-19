@@ -1,7 +1,7 @@
 const baseUrl = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 
-export function createApi(getToken, onExpired) {
-  async function request(path, method = 'GET', data) {
+export function createApi(getToken, onExpired, getRefreshToken = () => null, setTokens = () => {}) {
+  async function request(path, method = 'GET', data, allowRefresh = true) {
     const headers = {}
     const token = getToken()
     if (token && !['/auth/login', '/auth/register'].includes(path)) {
@@ -21,6 +21,16 @@ export function createApi(getToken, onExpired) {
     let message = result?.detail
     if (Array.isArray(message)) message = message.map(item => item.msg).join(' • ')
     if (response.status === 401) {
+      const refreshToken = getRefreshToken()
+      if (allowRefresh && refreshToken && path !== '/auth/refresh') {
+        try {
+          const refreshed = await request('/auth/refresh', 'POST', { refresh_token: refreshToken }, false)
+          setTokens(refreshed)
+          return request(path, method, data, false)
+        } catch {
+          // The refresh token is invalid; continue with normal session expiration.
+        }
+      }
       if (token === getToken()) onExpired()
       message = path === '/auth/login' ? 'Проверьте логин и пароль.' : 'Войдите снова.'
     }
@@ -31,6 +41,8 @@ export function createApi(getToken, onExpired) {
   return {
     register: data => request('/auth/register', 'POST', data),
     login: (login, password) => request('/auth/login', 'POST', { login, password }),
+    refreshToken: refreshToken => request('/auth/refresh', 'POST', { refresh_token: refreshToken }),
+    logout: refreshToken => request('/auth/logout', 'POST', { refresh_token: refreshToken }),
     me: () => request('/auth/me'),
     chats: () => request('/chats'),
     subscribe: (id, enabled) => request('/subscriptions/' + id, enabled ? 'POST' : 'DELETE'),
