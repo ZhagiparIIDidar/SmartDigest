@@ -325,3 +325,36 @@ def test_chat_avatar_is_saved_and_exposed_as_url(tmp_path) -> None:
 
     assert chats[0]["avatar_url"].startswith("/media/chat-avatars/")
     assert list(tmp_path.glob("*.jpg"))
+
+
+def test_chat_metadata_cache_avoids_second_source_request() -> None:
+    engine, session_factory = make_session_factory()
+
+    class CachedSource(FakeSource):
+        def __init__(self) -> None:
+            super().__init__()
+            self.list_calls = 0
+
+        def list_chats(self):
+            self.list_calls += 1
+            return [
+                type(
+                    "SourceChat",
+                    (),
+                    {
+                        "id": "cached",
+                        "name": "Cached group",
+                        "source": "mock",
+                        "is_group": True,
+                        "avatar": None,
+                    },
+                )()
+            ]
+
+    source = CachedSource()
+    service = DigestService(session_factory, source, FakePipeline())
+
+    service.sync_source_chats()
+    service.sync_source_chats()
+
+    assert source.list_calls == 1

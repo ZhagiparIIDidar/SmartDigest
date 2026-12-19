@@ -103,8 +103,14 @@ class DigestService:
             state = session.scalar(
                 select(SourceSyncState).where(SourceSyncState.source == source_name)
             ) if source_name else None
+            now = datetime.now(timezone.utc)
+            last_synced_at = (
+                state.last_synced_at.replace(tzinfo=timezone.utc)
+                if state is not None and state.last_synced_at.tzinfo is None
+                else state.last_synced_at if state is not None else None
+            )
             should_fetch = force or state is None or (
-                state.last_synced_at < datetime.now(timezone.utc) - cache_ttl
+                last_synced_at < now - cache_ttl
             )
             if not should_fetch and source_name:
                 chats = session.scalars(
