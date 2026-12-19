@@ -4,6 +4,8 @@ from backend.app.sources.base import SourceChat, SourceMessage
 
 
 class MockSource:
+    source_name = "mock"
+
     def __init__(self) -> None:
         self._chats = [
             SourceChat(id="study", name="Study group", source="mock", is_group=True),

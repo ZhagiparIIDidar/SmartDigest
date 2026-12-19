@@ -11,6 +11,8 @@ from backend.app.main import create_app
 
 
 class FakeSource:
+    source_name = "mock"
+
     def __init__(self) -> None:
         self.requested_chat_ids: list[str] = []
 
@@ -66,6 +68,24 @@ def test_refresh_uses_only_user_subscriptions() -> None:
     assert source.requested_chat_ids == ["selected"]
     with Session(engine) as session:
         assert session.scalar(select(Message.text)) == "Important message from selected"
+
+
+def test_refresh_skips_subscriptions_from_another_source() -> None:
+    engine, session_factory = make_session_factory()
+    with Session(engine) as session:
+        user = User(username="student", email="student@example.com", password_hash="hash")
+        old_mock_chat = Chat(name="Old mock", source="mock", source_chat_id="study")
+        user.subscriptions.append(Subscription(chat=old_mock_chat))
+        session.add(user)
+        session.commit()
+        user_id = user.id
+
+    class TelegramLikeSource(FakeSource):
+        source_name = "telegram"
+
+    service = DigestService(session_factory, TelegramLikeSource(), FakePipeline())
+
+    assert service.refresh_user(user_id) == 0
 
 
 def test_refresh_interval_comes_from_user_profile() -> None:

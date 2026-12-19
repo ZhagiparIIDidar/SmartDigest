@@ -27,9 +27,12 @@ class DigestService:
             subscriptions = session.scalars(
                 select(Subscription).where(Subscription.user_id == user_id)
             ).all()
+            active_source_name = getattr(self.source, "source_name", None)
             for subscription in subscriptions:
                 chat = session.get(Chat, subscription.chat_id)
                 if chat is None:
+                    continue
+                if active_source_name and chat.source != active_source_name:
                     continue
                 source_chat_id = chat.source_chat_id or str(chat.id)
                 for source_message in self.source.get_messages(source_chat_id):
@@ -172,12 +175,17 @@ class DigestService:
 
     def get_digest(self, user_id: int) -> dict[str, Any]:
         with self.session_factory() as session:
-            rows = session.execute(
+            query = (
                 select(Message, Category.name)
                 .join(Category, Message.category_id == Category.id)
                 .join(Subscription, Subscription.chat_id == Message.chat_id)
+                .join(Chat, Chat.id == Message.chat_id)
                 .where(Subscription.user_id == user_id)
-            ).all()
+            )
+            active_source_name = getattr(self.source, "source_name", None)
+            if active_source_name:
+                query = query.where(Chat.source == active_source_name)
+            rows = session.execute(query).all()
             grouped: dict[str, list[dict[str, Any]]] = {}
             for message, category_name in rows:
                 grouped.setdefault(category_name, []).append(

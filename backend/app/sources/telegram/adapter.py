@@ -18,6 +18,8 @@ class TelegramConfig:
 class TelegramSource:
     """Telethon adapter mapped to the common Day News source contract."""
 
+    source_name = "telegram"
+
     def __init__(
         self,
         config: TelegramConfig,
