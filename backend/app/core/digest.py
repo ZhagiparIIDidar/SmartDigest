@@ -86,8 +86,15 @@ class DigestService:
                 session.add(Subscription(user_id=user_id, chat_id=chat_id))
                 session.commit()
 
-    def sync_source_chats(self) -> list[dict[str, Any]]:
+    def sync_source_chats(self, user_id: int | None = None) -> list[dict[str, Any]]:
         with self.session_factory() as session:
+            subscribed_ids = set()
+            if user_id is not None:
+                subscribed_ids = set(
+                    session.scalars(
+                        select(Subscription.chat_id).where(Subscription.user_id == user_id)
+                    ).all()
+                )
             result = []
             for source_chat in self.source.list_chats():
                 if not source_chat.is_group:
@@ -106,9 +113,28 @@ class DigestService:
                     )
                     session.add(chat)
                     session.flush()
-                result.append({"id": chat.id, "name": chat.name, "source": chat.source})
+                result.append(
+                    {
+                        "id": chat.id,
+                        "name": chat.name,
+                        "source": chat.source,
+                        "subscribed": chat.id in subscribed_ids,
+                    }
+                )
             session.commit()
             return result
+
+    def get_subscriptions(self, user_id: int) -> list[dict[str, Any]]:
+        with self.session_factory() as session:
+            chats = session.scalars(
+                select(Chat)
+                .join(Subscription, Subscription.chat_id == Chat.id)
+                .where(Subscription.user_id == user_id)
+            ).all()
+            return [
+                {"id": chat.id, "name": chat.name, "source": chat.source, "subscribed": True}
+                for chat in chats
+            ]
 
     def set_refresh_interval(self, user_id: int, minutes: int) -> None:
         if minutes not in {15, 60, 180}:

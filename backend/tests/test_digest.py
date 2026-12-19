@@ -225,8 +225,10 @@ def test_api_refreshes_and_returns_digest_for_subscribed_chat() -> None:
 
     chats = client.get("/chats", headers=headers)
     assert chats.status_code == 200
+    assert chats.json()[0]["subscribed"] is False
     chat_id = chats.json()[0]["id"]
     assert client.post(f"/subscriptions/{chat_id}", headers=headers).status_code == 201
+    assert client.get("/subscriptions", headers=headers).json()[0]["id"] == chat_id
 
     refreshed = client.post("/digest/refresh", headers=headers)
 

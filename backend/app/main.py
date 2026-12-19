@@ -87,8 +87,12 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
             raise HTTPException(status_code=401, detail=str(error)) from error
 
     @app.get("/chats")
-    def list_chats(user_id: int = Depends(authenticated_user_id)) -> list[dict[str, str | int]]:
-        return digest_service.sync_source_chats()
+    def list_chats(user_id: int = Depends(authenticated_user_id)) -> list[dict[str, str | int | bool]]:
+        return digest_service.sync_source_chats(user_id)
+
+    @app.get("/subscriptions")
+    def list_subscriptions(user_id: int = Depends(authenticated_user_id)):
+        return digest_service.get_subscriptions(user_id)
 
     @app.post("/subscriptions/{chat_id}", status_code=status.HTTP_201_CREATED)
     def subscribe(chat_id: int, user_id: int = Depends(authenticated_user_id)):
