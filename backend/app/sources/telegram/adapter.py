@@ -38,8 +38,15 @@ class TelegramSource:
             )
         return self._client
 
+    def _ensure_connected(self) -> Any:
+        client = self._get_client()
+        is_connected = getattr(client, "is_connected", None)
+        if callable(is_connected) and not is_connected():
+            self._runner(client.start())
+        return client
+
     def list_chats(self) -> list[SourceChat]:
-        dialogs = self._runner(self._get_client().get_dialogs())
+        dialogs = self._runner(self._ensure_connected().get_dialogs())
         return [
             SourceChat(
                 id=str(dialog.id),
@@ -53,7 +60,7 @@ class TelegramSource:
 
     def get_messages(self, chat_id: str) -> list[SourceMessage]:
         messages = self._runner(
-            self._get_client().get_messages(
+            self._ensure_connected().get_messages(
                 int(chat_id), limit=self.config.message_limit
             )
         )

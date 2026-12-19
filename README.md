@@ -128,3 +128,9 @@ python -m alembic revision --autogenerate -m "описание изменени�
 ```
 
 Перед запуском команды проверь `DAY_NEWS_DATABASE_URL`. Миграции применяются отдельно от запуска приложения.
+
+### Telegram через Telethon
+
+Чтобы backend использовал Telegram вместо mock-источника, задай `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` и `TELEGRAM_SESSION_PATH`. Если хотя бы одна переменная не задана, используется mock-источник.
+
+`TELEGRAM_SESSION_PATH` должен указывать на локальную Telethon session, которая уже авторизована. Session-файлы нельзя добавлять в Git или передавать frontend-разработчику.
