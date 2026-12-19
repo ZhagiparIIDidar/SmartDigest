@@ -5,7 +5,13 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from backend.app.auth.schemas import LoginRequest, RefreshIntervalRequest, RegistrationRequest
+from backend.app.auth.schemas import (
+    LoginRequest,
+    LogoutRequest,
+    RefreshIntervalRequest,
+    RefreshRequest,
+    RegistrationRequest,
+)
 from backend.app.auth.service import AuthService
 from backend.app.core.digest import DigestService
 from backend.app.db.models import User
@@ -49,6 +55,17 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
             return auth_service.login(request.login, request.password)
         except ValueError as error:
             raise HTTPException(status_code=401, detail=str(error)) from error
+
+    @app.post("/auth/refresh")
+    def refresh(request: RefreshRequest):
+        try:
+            return auth_service.refresh(request.refresh_token)
+        except ValueError as error:
+            raise HTTPException(status_code=401, detail=str(error)) from error
+
+    @app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+    def logout(request: LogoutRequest):
+        auth_service.logout(request.refresh_token)
 
     bearer = HTTPBearer()
 
