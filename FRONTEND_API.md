@@ -116,11 +116,45 @@ async function apiFetch(path: string, options: RequestInit = {}) {
 {
   "id": 1,
   "username": "student",
-  "access_token": "..."
+  "access_token": "...",
+  "refresh_token": "..."
 }
 ```
 
-После входа сохранить `access_token` и перейти на главную страницу.
+После входа сохранить оба токена и перейти на главную страницу.
+
+## Обновление и завершение сессии
+
+Когда access token истёк, отправить refresh token:
+
+`POST /auth/refresh`
+
+```json
+{
+  "refresh_token": "..."
+}
+```
+
+Backend ротирует оба токена. Старый refresh token после этого использовать нельзя.
+
+```json
+{
+  "id": 1,
+  "username": "student",
+  "access_token": "new-access-token",
+  "refresh_token": "new-refresh-token"
+}
+```
+
+Для выхода:
+
+`POST /auth/logout`
+
+```json
+{
+  "refresh_token": "..."
+}
+```
 
 ## Текущий пользователь
 
@@ -148,17 +182,21 @@ Backend синхронизирует чаты из источника и воз�
   {
     "id": 1,
     "name": "Study group",
-    "source": "mock"
+    "source": "mock",
+    "subscribed": false,
+    "avatar_url": "/media/chat-avatars/abc123.jpg"
   },
   {
     "id": 2,
     "name": "Family group",
-    "source": "mock"
+    "source": "mock",
+    "subscribed": true,
+    "avatar_url": null
   }
 ]
 ```
 
-Frontend показывает список с checkbox. В запросах нужно использовать числовой `id`, а не название чата.
+Frontend показывает список с checkbox и круглой аватаркой. Если `avatar_url` равен `null` или изображение не загрузилось, нужно показать fallback-иконку. В запросах нужно использовать числовой `id`, а не название чата.
 
 ## Подписка на чат
 
