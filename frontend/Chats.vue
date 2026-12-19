@@ -11,15 +11,15 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 
-const key = 'day-news:chats:' + user.value.id
-const saved = new Set(JSON.parse(localStorage.getItem(key) || '[]'))
+const saved = ref(new Set())
 
 async function load() {
   error.value = ''
   loading.value = true
   try {
     chats.value = await api.chats()
-    selected.value = chats.value.filter(chat => saved.has(chat.id)).map(chat => chat.id)
+    selected.value = chats.value.filter(chat => chat.subscribed).map(chat => chat.id)
+    saved.value = new Set(selected.value)
   } catch (err) {
     error.value = err.message
   } finally {
@@ -34,11 +34,10 @@ async function save() {
   try {
     for (const chat of chats.value) {
       const enabled = selected.value.includes(chat.id)
-      if (enabled === saved.has(chat.id)) continue
+      if (enabled === saved.value.has(chat.id)) continue
       const result = await api.subscribe(chat.id, enabled)
-      if (result.subscribed) saved.add(chat.id)
-      else saved.delete(chat.id)
-      localStorage.setItem(key, JSON.stringify([...saved]))
+      if (result.subscribed) saved.value.add(chat.id)
+      else saved.value.delete(chat.id)
     }
     await router.push('/digest')
   } catch (err) {
