@@ -43,8 +43,14 @@ onMounted(checkStatus)
 </script>
 
 <template>
-  <section class="telegram-connect">
-    <h2>Подключение Telegram</h2>
+  <section class="telegram-connect source-panel">
+    <div class="source-panel-heading">
+      <div>
+        <small class="eyebrow">ИСТОЧНИК СООБЩЕНИЙ</small>
+        <h2>Подключение Telegram</h2>
+      </div>
+      <span class="source-badge">Telegram</span>
+    </div>
     <p v-if="authorized" role="status">Telegram подключён. Группы будут доступны в разделе «Чаты».</p>
     <template v-else>
       <p>Введите номер телефона Telegram. Код придёт в приложение Telegram или по SMS.</p>

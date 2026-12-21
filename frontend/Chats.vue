@@ -14,6 +14,8 @@ const selected = ref([])
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
+const sourceConfigured = ref(true)
+const sourceConnected = ref(true)
 const apiBase = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 
 function avatarUrl(chat) {
@@ -26,6 +28,14 @@ async function load(targetPage = 1) {
   error.value = ''
   loading.value = true
   try {
+    const source = await api.sourcesStatus()
+    sourceConfigured.value = source.configured
+    sourceConnected.value = source.connected
+    if (!source.configured || !source.connected) {
+      chats.value = []
+      total.value = 0
+      return
+    }
     const result = await api.chats(targetPage, pageSize)
     chats.value = result.items
     page.value = result.page
@@ -92,8 +102,14 @@ onMounted(load)
       </div>
     </form>
     <div v-else>
-      <p v-if="!error">Доступных групповых чатов пока нет.</p>
-      <button class="primary" @click="load">Повторить</button>
+      <div v-if="!error && (!sourceConfigured || !sourceConnected)" class="source-empty">
+        <MessagesSquare :size="42" />
+        <h2>Источник не подключён</h2>
+        <p>Подключите Telegram, чтобы получить доступ к своим группам и чатам.</p>
+        <RouterLink class="primary source-link" to="/settings">Подключить источник</RouterLink>
+      </div>
+      <p v-else-if="!error">Доступных групповых чатов пока нет.</p>
+      <button v-if="error || (sourceConfigured && sourceConnected)" class="primary" @click="load">Повторить</button>
     </div>
     <small>Подписки сохраняются на сервере. Список групп кэшируется, чтобы переходы между страницами не запускали новую загрузку.</small>
   </section>

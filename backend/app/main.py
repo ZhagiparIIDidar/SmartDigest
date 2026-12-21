@@ -99,6 +99,18 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
         except ValueError as error:
             raise HTTPException(status_code=401, detail=str(error)) from error
 
+    @app.get("/sources/status")
+    def sources_status(user_id: int = Depends(authenticated_user_id)):
+        source_name = getattr(source, "source_name", "")
+        telegram = source.for_user(user_id) if source_name == "telegram" and hasattr(source, "for_user") else source
+        if source_name == "telegram" and hasattr(telegram, "auth_status"):
+            try:
+                connected = telegram.auth_status()
+            except Exception:
+                connected = False
+            return {"source": "telegram", "configured": True, "connected": connected}
+        return {"source": None, "configured": False, "connected": False}
+
     def telegram_source_or_error(user_id: int):
         if not all(hasattr(source, name) for name in ("auth_status", "request_code", "confirm_code")):
             raise HTTPException(status_code=503, detail="Telegram-источник не настроен")
