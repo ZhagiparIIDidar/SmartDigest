@@ -31,6 +31,21 @@ class TelegramSource:
         self._runner = runner or _PersistentLoopRunner()
         self._pending_phone: str | None = None
         self._pending_phone_code_hash: str | None = None
+        self._user_sources: dict[int, "TelegramSource"] = {}
+
+    def for_user(self, user_id: int) -> "TelegramSource":
+        if user_id not in self._user_sources:
+            base = self.config.session_path
+            session_path = f"{base}-user-{user_id}"
+            self._user_sources[user_id] = TelegramSource(
+                TelegramConfig(
+                    api_id=self.config.api_id,
+                    api_hash=self.config.api_hash,
+                    session_path=session_path,
+                    message_limit=self.config.message_limit,
+                )
+            )
+        return self._user_sources[user_id]
 
     def _get_client(self):
         if self._client is None:

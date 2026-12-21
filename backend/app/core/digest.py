@@ -18,8 +18,16 @@ class DigestService:
         self.pipeline = pipeline
         self.avatar_storage = avatar_storage
 
+    def _source_for_user(self, user_id: int):
+        for_user = getattr(self.source, "for_user", None)
+        return for_user(user_id) if callable(for_user) else self.source
+
+    def _chat_owner_id(self, user_id: int) -> int | None:
+        return user_id if callable(getattr(self.source, "for_user", None)) else None
+
     def refresh_user(self, user_id: int) -> int:
         imported = 0
+        source = self._source_for_user(user_id)
         with self.session_factory() as session:
             user = session.get(User, user_id)
             if user is None:
@@ -27,7 +35,7 @@ class DigestService:
             subscriptions = session.scalars(
                 select(Subscription).where(Subscription.user_id == user_id)
             ).all()
-            active_source_name = getattr(self.source, "source_name", None)
+            active_source_name = getattr(source, "source_name", None)
             for subscription in subscriptions:
                 chat = session.get(Chat, subscription.chat_id)
                 if chat is None:
@@ -35,7 +43,7 @@ class DigestService:
                 if active_source_name and chat.source != active_source_name:
                     continue
                 source_chat_id = chat.source_chat_id or str(chat.id)
-                for source_message in self.source.get_messages(source_chat_id):
+                for source_message in source.get_messages(source_chat_id):
                     already_saved = session.scalar(
                         select(Message.id).where(
                             Message.source_message_id == source_message.id
@@ -98,10 +106,15 @@ class DigestService:
         force: bool = False,
         cache_ttl: timedelta = timedelta(minutes=10),
     ) -> list[dict[str, Any]]:
+        source = self._source_for_user(user_id) if user_id is not None else self.source
+        owner_id = self._chat_owner_id(user_id) if user_id is not None else None
         with self.session_factory() as session:
-            source_name = getattr(self.source, "source_name", None)
+            source_name = getattr(source, "source_name", None)
             state = session.scalar(
-                select(SourceSyncState).where(SourceSyncState.source == source_name)
+                select(SourceSyncState).where(
+                    SourceSyncState.source == source_name,
+                    SourceSyncState.user_id == owner_id,
+                )
             ) if source_name else None
             now = datetime.now(timezone.utc)
             last_synced_at = (
@@ -114,7 +127,9 @@ class DigestService:
             )
             if not should_fetch and source_name:
                 chats = session.scalars(
-                    select(Chat).where(Chat.source == source_name).order_by(Chat.name)
+                    select(Chat).where(
+                        Chat.source == source_name, Chat.owner_id == owner_id
+                    ).order_by(Chat.name)
                 ).all()
                 subscribed_ids = set(
                     session.scalars(
@@ -131,13 +146,14 @@ class DigestService:
                     ).all()
                 )
             result = []
-            for source_chat in self.source.list_chats():
+            for source_chat in source.list_chats():
                 if not source_chat.is_group:
                     continue
                 chat = session.scalar(
                     select(Chat).where(
                         Chat.source == source_chat.source,
                         Chat.source_chat_id == source_chat.id,
+                        Chat.owner_id == owner_id,
                     )
                 )
                 if chat is None:
@@ -145,6 +161,7 @@ class DigestService:
                         name=source_chat.name,
                         source=source_chat.source,
                         source_chat_id=source_chat.id,
+                        owner_id=owner_id,
                     )
                     session.add(chat)
                     session.flush()
@@ -159,7 +176,11 @@ class DigestService:
                 )
             if source_name:
                 if state is None:
-                    state = SourceSyncState(source=source_name, last_synced_at=datetime.now(timezone.utc))
+                    state = SourceSyncState(
+                        source=source_name,
+                        user_id=owner_id,
+                        last_synced_at=datetime.now(timezone.utc),
+                    )
                     session.add(state)
                 else:
                     state.last_synced_at = datetime.now(timezone.utc)
@@ -173,12 +194,13 @@ class DigestService:
         page_size = min(max(page_size, 1), 100)
         self.sync_source_chats(user_id, force=force)
         with self.session_factory() as session:
-            source_name = getattr(self.source, "source_name", None)
+            source_name = getattr(self._source_for_user(user_id), "source_name", None)
+            owner_id = self._chat_owner_id(user_id)
             query = select(Chat)
             count_query = select(func.count(Chat.id))
             if source_name:
-                query = query.where(Chat.source == source_name)
-                count_query = count_query.where(Chat.source == source_name)
+                query = query.where(Chat.source == source_name, Chat.owner_id == owner_id)
+                count_query = count_query.where(Chat.source == source_name, Chat.owner_id == owner_id)
             chats = session.scalars(
                 query.order_by(Chat.name).offset((page - 1) * page_size).limit(page_size)
             ).all()
@@ -255,7 +277,7 @@ class DigestService:
                 .join(Chat, Chat.id == Message.chat_id)
                 .where(Subscription.user_id == user_id)
             )
-            active_source_name = getattr(self.source, "source_name", None)
+            active_source_name = getattr(self._source_for_user(user_id), "source_name", None)
             if active_source_name:
                 query = query.where(Chat.source == active_source_name)
             total = session.scalar(select(func.count()).select_from(query.subquery())) or 0

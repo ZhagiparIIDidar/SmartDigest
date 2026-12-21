@@ -99,14 +99,14 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
         except ValueError as error:
             raise HTTPException(status_code=401, detail=str(error)) from error
 
-    def telegram_source_or_error():
+    def telegram_source_or_error(user_id: int):
         if not all(hasattr(source, name) for name in ("auth_status", "request_code", "confirm_code")):
             raise HTTPException(status_code=503, detail="Telegram-источник не настроен")
-        return source
+        return source.for_user(user_id) if hasattr(source, "for_user") else source
 
     @app.get("/telegram/auth/status")
     def telegram_auth_status(user_id: int = Depends(authenticated_user_id)):
-        telegram = telegram_source_or_error()
+        telegram = telegram_source_or_error(user_id)
         try:
             return {"authorized": telegram.auth_status()}
         except Exception as error:
@@ -117,7 +117,7 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
         request: TelegramPhoneRequest,
         user_id: int = Depends(authenticated_user_id),
     ):
-        telegram = telegram_source_or_error()
+        telegram = telegram_source_or_error(user_id)
         try:
             telegram.request_code(request.phone)
             return {"status": "code_sent"}
@@ -129,7 +129,7 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
         request: TelegramCodeRequest,
         user_id: int = Depends(authenticated_user_id),
     ):
-        telegram = telegram_source_or_error()
+        telegram = telegram_source_or_error(user_id)
         try:
             authorized = telegram.confirm_code(request.code)
             return {"authorized": authorized, "requires_password": not authorized}
@@ -141,7 +141,7 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
         request: TelegramPasswordRequest,
         user_id: int = Depends(authenticated_user_id),
     ):
-        telegram = telegram_source_or_error()
+        telegram = telegram_source_or_error(user_id)
         if not hasattr(telegram, "confirm_password"):
             raise HTTPException(status_code=503, detail="Telegram-источник не настроен")
         try:

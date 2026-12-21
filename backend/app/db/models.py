@@ -89,6 +89,7 @@ class Chat(Base):
     source: Mapped[str] = mapped_column(String(50), nullable=False)
     source_chat_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     avatar_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     subscriptions: Mapped[list["Subscription"]] = relationship(
         back_populates="chat",
     )
@@ -96,9 +97,11 @@ class Chat(Base):
 
 class SourceSyncState(Base):
     __tablename__ = "source_sync_states"
+    __table_args__ = (UniqueConstraint("source", "user_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    source: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    source: Mapped[str] = mapped_column(String(50), nullable=False)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     last_synced_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
