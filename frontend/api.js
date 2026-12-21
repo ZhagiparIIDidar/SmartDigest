@@ -50,5 +50,9 @@ export function createApi(getToken, onExpired, getRefreshToken = () => null, set
     digest: (page = 1, pageSize = 20) => request(`/digest?page=${page}&page_size=${pageSize}`),
     refresh: () => request('/digest/refresh', 'POST'),
     interval: minutes => request('/settings/refresh-interval', 'PUT', { minutes }),
+    telegramStatus: () => request('/telegram/auth/status'),
+    telegramRequestCode: phone => request('/telegram/auth/request-code', 'POST', { phone }),
+    telegramConfirmCode: (phone, code) => request('/telegram/auth/confirm-code', 'POST', { phone, code }),
+    telegramConfirmPassword: password => request('/telegram/auth/confirm-password', 'POST', { password }),
   }
 }

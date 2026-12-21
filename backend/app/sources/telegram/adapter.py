@@ -29,6 +29,8 @@ class TelegramSource:
         self.config = config
         self._client = client
         self._runner = runner or _PersistentLoopRunner()
+        self._pending_phone: str | None = None
+        self._pending_phone_code_hash: str | None = None
 
     def _get_client(self):
         if self._client is None:
@@ -45,8 +47,70 @@ class TelegramSource:
         client = self._get_client()
         is_connected = getattr(client, "is_connected", None)
         if callable(is_connected) and not is_connected():
-            await client.start()
+            connect = getattr(client, "connect", None)
+            if connect is not None:
+                await connect()
+            else:
+                await client.start()
+        is_authorized = getattr(client, "is_user_authorized", None)
+        if callable(is_authorized) and not await is_authorized():
+            raise RuntimeError("Telegram не подключён. Сначала пройдите авторизацию.")
         return client
+
+    def auth_status(self) -> bool:
+        return self._runner(self._auth_status())
+
+    async def _auth_status(self) -> bool:
+        client = self._get_client()
+        connect = getattr(client, "connect", None)
+        if connect is not None:
+            await connect()
+        is_authorized = getattr(client, "is_user_authorized", None)
+        return bool(await is_authorized()) if callable(is_authorized) else True
+
+    def request_code(self, phone: str) -> None:
+        self._runner(self._request_code(phone))
+
+    async def _request_code(self, phone: str) -> None:
+        client = self._get_client()
+        await client.connect()
+        result = await client.send_code_request(phone)
+        self._pending_phone = phone
+        self._pending_phone_code_hash = getattr(result, "phone_code_hash", None)
+
+    def confirm_code(self, code: str) -> bool:
+        return self._runner(self._confirm_code(code))
+
+    async def _confirm_code(self, code: str) -> bool:
+        if not self._pending_phone:
+            raise ValueError("Сначала запросите код Telegram")
+        client = self._get_client()
+        try:
+            await client.sign_in(
+                self._pending_phone,
+                code,
+                phone_code_hash=self._pending_phone_code_hash,
+            )
+        except Exception as error:
+            from telethon.errors import SessionPasswordNeededError
+
+            if isinstance(error, SessionPasswordNeededError):
+                return False
+            raise
+        self._clear_pending_auth()
+        return True
+
+    def confirm_password(self, password: str) -> None:
+        self._runner(self._confirm_password(password))
+
+    async def _confirm_password(self, password: str) -> None:
+        client = self._get_client()
+        await client.sign_in(password=password)
+        self._clear_pending_auth()
+
+    def _clear_pending_auth(self) -> None:
+        self._pending_phone = None
+        self._pending_phone_code_hash = None
 
     def list_chats(self) -> list[SourceChat]:
         return self._runner(self._list_chats())

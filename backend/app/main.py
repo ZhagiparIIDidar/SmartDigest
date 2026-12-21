@@ -12,6 +12,9 @@ from backend.app.auth.schemas import (
     RefreshIntervalRequest,
     RefreshRequest,
     RegistrationRequest,
+    TelegramCodeRequest,
+    TelegramPasswordRequest,
+    TelegramPhoneRequest,
 )
 from backend.app.auth.service import AuthService
 from backend.app.core.digest import DigestService
@@ -95,6 +98,57 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
             return auth_service.get_current_user(user_id)
         except ValueError as error:
             raise HTTPException(status_code=401, detail=str(error)) from error
+
+    def telegram_source_or_error():
+        if not all(hasattr(source, name) for name in ("auth_status", "request_code", "confirm_code")):
+            raise HTTPException(status_code=503, detail="Telegram-источник не настроен")
+        return source
+
+    @app.get("/telegram/auth/status")
+    def telegram_auth_status(user_id: int = Depends(authenticated_user_id)):
+        telegram = telegram_source_or_error()
+        try:
+            return {"authorized": telegram.auth_status()}
+        except Exception as error:
+            raise HTTPException(status_code=502, detail=f"Не удалось проверить Telegram: {error}") from error
+
+    @app.post("/telegram/auth/request-code")
+    def telegram_request_code(
+        request: TelegramPhoneRequest,
+        user_id: int = Depends(authenticated_user_id),
+    ):
+        telegram = telegram_source_or_error()
+        try:
+            telegram.request_code(request.phone)
+            return {"status": "code_sent"}
+        except Exception as error:
+            raise HTTPException(status_code=400, detail=f"Не удалось отправить код Telegram: {error}") from error
+
+    @app.post("/telegram/auth/confirm-code")
+    def telegram_confirm_code(
+        request: TelegramCodeRequest,
+        user_id: int = Depends(authenticated_user_id),
+    ):
+        telegram = telegram_source_or_error()
+        try:
+            authorized = telegram.confirm_code(request.code)
+            return {"authorized": authorized, "requires_password": not authorized}
+        except Exception as error:
+            raise HTTPException(status_code=400, detail=f"Неверный код Telegram: {error}") from error
+
+    @app.post("/telegram/auth/confirm-password")
+    def telegram_confirm_password(
+        request: TelegramPasswordRequest,
+        user_id: int = Depends(authenticated_user_id),
+    ):
+        telegram = telegram_source_or_error()
+        if not hasattr(telegram, "confirm_password"):
+            raise HTTPException(status_code=503, detail="Telegram-источник не настроен")
+        try:
+            telegram.confirm_password(request.password)
+            return {"authorized": True}
+        except Exception as error:
+            raise HTTPException(status_code=400, detail=f"Неверный пароль Telegram: {error}") from error
 
     @app.get("/chats")
     def list_chats(

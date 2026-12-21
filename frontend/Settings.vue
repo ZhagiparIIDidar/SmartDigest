@@ -1,5 +1,6 @@
 <script setup>
 import { inject, ref } from 'vue'
+import TelegramConnect from './TelegramConnect.vue'
 
 const { api, user } = inject('session')
 const key = 'day-news:interval:' + user.value.id
@@ -42,5 +43,6 @@ async function save() {
       <button class="primary" :disabled="busy || !minutes">{{ busy ? 'Сохраняем…' : 'Сохранить' }}</button>
     </form>
     <RouterLink to="/chats">Изменить подписки</RouterLink>
+    <TelegramConnect />
   </section>
 </template>

@@ -12,15 +12,7 @@ def create_configured_source():
         return MockSource()
 
     configured_path = Path(os.path.expanduser(session_path))
-    candidates = [configured_path]
-    if configured_path.suffix != ".session":
-        candidates.append(Path(f"{configured_path}.session"))
-    if not any(candidate.exists() for candidate in candidates):
-        expected = " or ".join(str(candidate) for candidate in candidates)
-        raise RuntimeError(
-            f"Telegram session not found ({expected}). "
-            "Set TELEGRAM_SESSION_PATH to the existing authorized Telethon session."
-        )
+    configured_path.parent.mkdir(parents=True, exist_ok=True)
 
     from backend.app.sources.telegram.adapter import TelegramConfig, TelegramSource
 

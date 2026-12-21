@@ -340,6 +340,38 @@ Frontend должен показать понятное пустое состо�
 
 Допустимые значения: `15`, `60`, `180`.
 
+## Подключение Telegram
+
+Сначала backend должен быть запущен с переменными `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` и `TELEGRAM_SESSION_PATH`. Если session ещё не существует, она создастся после успешной авторизации.
+
+Проверить статус:
+
+`GET /telegram/auth/status`
+
+Запросить код:
+
+`POST /telegram/auth/request-code`
+
+```json
+{ "phone": "+77000000000" }
+```
+
+Подтвердить код:
+
+`POST /telegram/auth/confirm-code`
+
+```json
+{ "phone": "+77000000000", "code": "12345" }
+```
+
+Если включена двухэтапная защита, backend вернёт `requires_password: true`. После этого вызвать `POST /telegram/auth/confirm-password`:
+
+```json
+{ "password": "telegram-2fa-password" }
+```
+
+Код и пароль не сохраняются в базе. Session-файл хранится только на backend.
+
 Ответ:
 
 ```json

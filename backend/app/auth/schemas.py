@@ -40,3 +40,15 @@ class LogoutRequest(BaseModel):
 
 class RefreshIntervalRequest(BaseModel):
     minutes: int
+
+
+class TelegramPhoneRequest(BaseModel):
+    phone: str = Field(min_length=5, max_length=30)
+
+
+class TelegramCodeRequest(TelegramPhoneRequest):
+    code: str = Field(min_length=3, max_length=10)
+
+
+class TelegramPasswordRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=255)
