@@ -16,7 +16,8 @@ TASK_HINTS = ("сдать", "сделать", "нужно", "до ", "дедла
 
 
 class MessagePipeline:
-    def __init__(self, agent: Any) -> None:
+    def __init__(self, agent: Any, noise_filter=None) -> None:
+        self.noise_filter = noise_filter
         self.agent = agent
         self._processed_message_ids: set[str] = set()
 
@@ -27,6 +28,8 @@ class MessagePipeline:
             return None
         if message_id is not None:
             self._processed_message_ids.add(message_id)
+        if self.noise_filter is not None and self.noise_filter.should_drop(text):
+            return None
         if not passes_length_filter(text) or not passes_content_filter(text):
             return None
         try:
@@ -43,3 +46,12 @@ class MessagePipeline:
             ),
             "importance": importance if importance in ALLOWED_IMPORTANCE else "low",
         }
+
+    def process_batch(self, messages):
+        if not callable(getattr(self.agent, 'classify_batch', None)):
+            return {m.id:self.process(m.text,message_id=m.id) for m in messages}
+        items = [dict(id=str(m.id),text=m.text) for m in messages
+                 if m.text and m.text.strip() and passes_content_filter(m.text)
+                 and not (self.noise_filter and self.noise_filter.should_drop(m.text))]
+        results = self.agent.classify_batch(items)
+        return {m.id:results.get(str(m.id)) for m in messages}

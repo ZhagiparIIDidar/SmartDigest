@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, String, Table, UniqueConstraint
+from sqlalchemy import Column, Date, DateTime, ForeignKey, String, Table, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -144,7 +144,25 @@ class Message(Base):
     author: Mapped[str] = mapped_column(String(255), nullable=False)
     text: Mapped[str] = mapped_column(String(5000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    is_task: Mapped[bool | None] = mapped_column(nullable=True)
+    deadline_text: Mapped[str | None] = mapped_column(String(4000))
     importance: Mapped[str] = mapped_column(String(20), nullable=False)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     chat: Mapped[Chat] = relationship()
     category: Mapped[Category] = relationship(back_populates="messages")
+
+
+class DigestSummary(Base):
+    __tablename__ = "digest_summaries"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    content: Mapped[str] = mapped_column(String(20000))
+
+
+class TaskState(Base):
+    __tablename__ = "task_states"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id"), primary_key=True)
+    done: Mapped[bool] = mapped_column(default=False)
+    due: Mapped[date | None] = mapped_column(Date)
+    hidden: Mapped[bool] = mapped_column(default=False)

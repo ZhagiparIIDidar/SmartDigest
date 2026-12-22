@@ -15,6 +15,7 @@ const subscriptionOpen = ref(false)
       </RouterLink>
       <nav v-if="user">
         <RouterLink to="/digest">Дайджест</RouterLink>
+        <RouterLink to="/tasks">Задачи</RouterLink>
         <RouterLink to="/chats">Чаты</RouterLink>
         <button class="pro-button" @click="subscriptionOpen = true"><Sparkles :size="17" /> Pro</button>
         <RouterLink to="/settings" aria-label="Настройки"><Settings /></RouterLink>
@@ -31,3 +32,10 @@ const subscriptionOpen = ref(false)
   </main>
   <SubscriptionModal :open="subscriptionOpen" @close="subscriptionOpen = false" />
 </template>
+
+<style>
+@media (max-width: 900px) {
+  .bar, nav { flex-wrap: wrap; }
+  nav { gap: 12px; }
+}
+</style>

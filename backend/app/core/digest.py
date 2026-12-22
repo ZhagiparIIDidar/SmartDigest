@@ -43,6 +43,7 @@ class DigestService:
                 if active_source_name and chat.source != active_source_name:
                     continue
                 source_chat_id = chat.source_chat_id or str(chat.id)
+                pending = {}
                 for source_message in source.get_messages(source_chat_id):
                     already_saved = session.scalar(
                         select(Message.id).where(
@@ -51,9 +52,14 @@ class DigestService:
                     )
                     if already_saved is not None:
                         continue
-                    result = self.pipeline.process(
-                        source_message.text, message_id=source_message.id
-                    )
+                    pending[source_message.id] = source_message
+                if not pending:
+                    continue
+                batch = getattr(self.pipeline, "process_batch", None)
+                results = batch(list(pending.values())) if callable(batch) else None
+                for source_message in pending.values():
+                    result = (results.get(source_message.id) if results is not None else
+                              self.pipeline.process(source_message.text, message_id=source_message.id))
                     if not result or result.get("status") == "unprocessed":
                         continue
                     category = session.scalar(
@@ -72,6 +78,8 @@ class DigestService:
                             text=source_message.text,
                             created_at=source_message.created_at,
                             importance=result["importance"],
+                            is_task=result.get("is_task"),
+                            deadline_text=result.get("deadline_text"),
                             processed_at=datetime.now(timezone.utc),
                         )
                     )
@@ -309,6 +317,8 @@ class DigestService:
             "text": message.text,
             "author": message.author,
             "importance": message.importance,
+            "is_task": message.is_task,
+            "deadline_text": message.deadline_text,
             "created_at": message.created_at.isoformat(),
             "group_name": message.chat.name if message.chat is not None else None,
             "category": category_name,

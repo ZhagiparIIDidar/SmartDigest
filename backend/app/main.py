@@ -17,11 +17,14 @@ from backend.app.auth.schemas import (
     TelegramPhoneRequest,
 )
 from backend.app.auth.service import AuthService
+from backend.app.core.tasks import TaskUpdate, list_tasks, update_task
 from backend.app.core.digest import DigestService
+from backend.app.processing.assistant import Question, answer
 from backend.app.db.models import User
 from backend.app.media import AvatarStorage
 from backend.app.processing.noise import NoiseFilter, seed_default_noise_patterns
 from backend.app.processing.pipeline import MessagePipeline
+from backend.app.processing.gemini_agent import GeminiAgent
 from backend.app.scheduler import DigestScheduler
 from backend.app.sources.mock import MockSource
 
@@ -37,7 +40,7 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
     seed_default_noise_patterns(session_factory)
     source = source or MockSource()
     pipeline = pipeline or MessagePipeline(
-        DefaultAgent(), NoiseFilter(session_factory)
+        GeminiAgent(), NoiseFilter(session_factory)
     )
     avatar_storage = AvatarStorage(Path(os.getenv("DAY_NEWS_MEDIA_ROOT", "media")) / "chat-avatars")
     digest_service = DigestService(session_factory, source, pipeline, avatar_storage)
@@ -189,6 +192,28 @@ def create_app(session_factory: Callable, source=None, pipeline=None, enable_sch
     def unsubscribe(chat_id: int, user_id: int = Depends(authenticated_user_id)):
         digest_service.unsubscribe(user_id, chat_id)
         return {"chat_id": chat_id, "subscribed": False}
+
+    from backend.app.processing.summary import summary
+
+    @app.get("/tasks")
+    def tasks(user_id: int = Depends(authenticated_user_id)):
+        return list_tasks(digest_service, user_id)
+
+    @app.put("/tasks/{message_id}")
+    def edit_task(message_id: int, data: TaskUpdate, user_id: int = Depends(authenticated_user_id)):
+        return update_task(digest_service, user_id, message_id, data)
+
+    @app.post("/digest/ask")
+    def ask_digest(request: Question, user_id: int = Depends(authenticated_user_id)):
+        return answer(digest_service, user_id, request)
+
+    @app.get("/digest/summary")
+    def read_summary(user_id: int = Depends(authenticated_user_id)):
+        return summary(digest_service, session_factory, user_id)
+
+    @app.post("/digest/summary")
+    def make_summary(user_id: int = Depends(authenticated_user_id)):
+        return summary(digest_service, session_factory, user_id, create=True)
 
     @app.get("/digest")
     def get_digest(
