@@ -16,9 +16,9 @@ TASK_HINTS = ("сдать", "сделать", "нужно", "до ", "дедла
 
 
 class MessagePipeline:
-    def __init__(self, agent: Any, noise_filter: Any | None = None) -> None:
-        self.agent = agent
+    def __init__(self, agent: Any, noise_filter=None) -> None:
         self.noise_filter = noise_filter
+        self.agent = agent
         self._processed_message_ids: set[str] = set()
 
     def process(
@@ -48,24 +48,10 @@ class MessagePipeline:
         }
 
     def process_batch(self, messages):
-        """Use the agent batch API when available, otherwise process one by one."""
-        classify_batch = getattr(self.agent, "classify_batch", None)
-        if not callable(classify_batch):
-            return {
-                message.id: self.process(message.text, message_id=message.id)
-                for message in messages
-            }
-
-        items = [
-            {"id": str(message.id), "text": message.text}
-            for message in messages
-            if message.text
-            and message.text.strip()
-            and passes_content_filter(message.text)
-            and not (
-                self.noise_filter is not None
-                and self.noise_filter.should_drop(message.text)
-            )
-        ]
-        results = classify_batch(items)
-        return {message.id: results.get(str(message.id)) for message in messages}
+        if not callable(getattr(self.agent, 'classify_batch', None)):
+            return {m.id:self.process(m.text,message_id=m.id) for m in messages}
+        items = [dict(id=str(m.id),text=m.text) for m in messages
+                 if m.text and m.text.strip() and passes_content_filter(m.text)
+                 and not (self.noise_filter and self.noise_filter.should_drop(m.text))]
+        results = self.agent.classify_batch(items)
+        return {m.id:results.get(str(m.id)) for m in messages}

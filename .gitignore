@@ -57,3 +57,12 @@ media/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Локальные данные и установщик
+.venv312/
+secrets/
+*.before-gemini
+/Gemini/
+*.db-wal
+*.db-shm
+*.db.bak.*
