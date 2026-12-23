@@ -1,12 +1,13 @@
-import { createApp, ref } from 'vue'
+import { createApp, toRef } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
+import { createPinia } from 'pinia'
 import App from './App.vue'
 import Auth from './Auth.vue'
 import Chats from './Chats.vue'
 import Tasks from './Tasks.vue'
 import Digest from './Digest.vue'
 import Settings from './Settings.vue'
-import { createApi } from './api.js'
+import { useSessionStore } from './stores/session.js'
 import './style.css'
 
 const router = createRouter({
@@ -22,39 +23,21 @@ const router = createRouter({
   ],
 })
 
-const token = ref(localStorage.getItem('access_token'))
-const refreshToken = ref(localStorage.getItem('refresh_token'))
-const user = ref(null)
-const sessionError = ref('')
-const notice = ref('')
+const pinia = createPinia()
+const session = useSessionStore(pinia)
+const { api } = session
+const user = toRef(session, 'user')
+const sessionError = toRef(session, 'sessionError')
+const notice = toRef(session, 'notice')
+const token = toRef(session, 'accessToken')
 
 function logout() {
-  token.value = null
-  refreshToken.value = null
-  user.value = null
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('refresh_token')
+  session.logout()
   router.replace('/login')
 }
 
-const api = createApi(() => token.value, () => {
-  if (token.value) notice.value = 'Сеанс завершён. Войдите снова.'
-  logout()
-}, () => refreshToken.value, result => {
-  token.value = result.access_token
-  refreshToken.value = result.refresh_token
-  localStorage.setItem('access_token', token.value)
-  localStorage.setItem('refresh_token', refreshToken.value)
-})
-
 async function login(name, password) {
-  const result = await api.login(name, password)
-  if (!result.access_token) throw new Error('Сервер не вернул токен доступа.')
-  token.value = result.access_token
-  refreshToken.value = result.refresh_token
-  localStorage.setItem('access_token', token.value)
-  localStorage.setItem('refresh_token', refreshToken.value)
-  notice.value = ''
+  await session.login(name, password)
   await router.replace('/chats')
 }
 
@@ -74,5 +57,6 @@ router.beforeEach(async to => {
 })
 
 const app = createApp(App)
+app.use(pinia)
 app.provide('session', { api, user, login, logout, sessionError, notice })
 app.use(router).mount('#app')
