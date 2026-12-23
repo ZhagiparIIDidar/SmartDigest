@@ -82,7 +82,63 @@ flowchart LR
 
 - Спецификация проекта: цель, истории пользователей, требования, модель данных
 - `AGENT.md`: инструкция для агента-помощника в редакторе
+- `FRONTEND_API.md`: API-контракт и инструкция для frontend-разработчика
 
 ## 📝 Лицензия
 
 Пока не определена.
+
+## ▶️ Локальный запуск backend
+
+Требуется Python 3.13 или совместимая версия.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+
+$env:DAY_NEWS_DATABASE_URL = "sqlite:///./day_news.db"
+python -m alembic upgrade head
+uvicorn backend.app.asgi:app --reload
+```
+
+После запуска API доступен по адресу `http://127.0.0.1:8000`, документация — `http://127.0.0.1:8000/docs`.
+
+### PostgreSQL в Docker
+
+```powershell
+docker compose up -d postgres
+$env:DAY_NEWS_DATABASE_URL = "postgresql+psycopg://daynews:daynews@localhost:5432/daynews"
+python -m alembic upgrade head
+uvicorn backend.app.asgi:app --reload
+```
+
+Основные команды миграций:
+
+```powershell
+python -m alembic current
+python -m alembic upgrade head
+python -m alembic downgrade -1
+```
+
+Для создания следующей миграции после изменения моделей:
+
+```powershell
+python -m alembic revision --autogenerate -m "описание изменения"
+```
+
+Перед запуском команды проверь `DAY_NEWS_DATABASE_URL`. Миграции применяются отдельно от запуска приложения.
+
+### Telegram через Telethon
+
+Чтобы backend использовал Telegram вместо mock-источника, задай `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` и `TELEGRAM_SESSION_PATH`. Если хотя бы одна переменная не задана, используется mock-источник.
+
+`TELEGRAM_SESSION_PATH` указывает путь к локальной Telethon session. Если файла ещё нет, он будет создан автоматически после подключения через страницу «Настройки». Session-файлы нельзя добавлять в Git или передавать frontend-разработчику.
+
+После запуска backend открой Day News → «Настройки» → «Подключение Telegram»:
+
+1. Введи номер телефона.
+2. Введи код, который Telegram отправит в приложение или по SMS.
+3. Если включена двухэтапная защита, введи пароль Telegram.
+
+Backend использует эндпоинты `GET /telegram/auth/status`, `POST /telegram/auth/request-code`, `POST /telegram/auth/confirm-code` и `POST /telegram/auth/confirm-password`. Код и пароль не сохраняются в базе; после успешного входа Telethon сохраняет session-файл. Все эти действия требуют авторизации в Day News.
