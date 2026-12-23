@@ -1,8 +1,12 @@
 <script setup>
-import { inject, ref } from 'vue'
-import TelegramConnect from './TelegramConnect.vue'
+import { ref } from 'vue'
+import TelegramConnect from '../components/TelegramConnect.vue'
 
-const { api, user } = inject('session')
+import { useSessionStore } from '../stores/session.js'
+import { storeToRefs } from 'pinia'
+const session = useSessionStore()
+const { api } = session
+const { user } = storeToRefs(session)
 const key = 'day-news:interval:' + user.value.id
 const minutes = ref(Number(localStorage.getItem(key)) || null)
 const busy = ref(false)

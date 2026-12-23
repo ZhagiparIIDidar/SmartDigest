@@ -1,15 +1,17 @@
 <script setup>
-import { inject, onMounted, ref } from 'vue'
+import { usePagination } from '../composables/usePagination.js'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, MessagesSquare } from 'lucide-vue-next'
 
-const { api, user } = inject('session')
+import { useSessionStore } from '../stores/session.js'
+import { storeToRefs } from 'pinia'
+const session = useSessionStore()
+const { api } = session
+const { user } = storeToRefs(session)
 const router = useRouter()
 const chats = ref([])
-const page = ref(1)
-const pageSize = 20
-const hasNext = ref(false)
-const total = ref(0)
+const { page, pageSize, hasNext, total, updatePage } = usePagination()
 const selected = ref([])
 const loading = ref(true)
 const saving = ref(false)
@@ -38,9 +40,7 @@ async function load(targetPage = 1) {
     }
     const result = await api.chats(targetPage, pageSize)
     chats.value = result.items
-    page.value = result.page
-    hasNext.value = result.has_next
-    total.value = result.total
+    updatePage(result)
     selected.value = chats.value.filter(chat => chat.subscribed).map(chat => chat.id)
     saved.value = new Set(selected.value)
   } catch (err) {

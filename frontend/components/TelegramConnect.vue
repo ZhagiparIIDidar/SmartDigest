@@ -1,7 +1,9 @@
 <script setup>
-import { inject, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
-const { api } = inject('session')
+import { useSessionStore } from '../stores/session.js'
+const session = useSessionStore()
+const { api } = session
 const phone = ref('')
 const code = ref('')
 const password = ref('')

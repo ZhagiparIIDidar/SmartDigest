@@ -1,9 +1,12 @@
 <script setup>
-import { inject } from 'vue'
 import { Newspaper, Settings, LogOut, Sparkles } from 'lucide-vue-next'
 import { ref } from 'vue'
-import SubscriptionModal from './SubscriptionModal.vue'
-const { user, logout, sessionError } = inject('session')
+import SubscriptionModal from './components/SubscriptionModal.vue'
+import { useSessionStore } from './stores/session.js'
+import { storeToRefs } from 'pinia'
+const session = useSessionStore()
+const { logout } = session
+const { user, sessionError } = storeToRefs(session)
 const subscriptionOpen = ref(false)
 </script>
 
@@ -15,6 +18,7 @@ const subscriptionOpen = ref(false)
       </RouterLink>
       <nav v-if="user">
         <RouterLink to="/digest">Дайджест</RouterLink>
+        <RouterLink to="/tasks">Задачи</RouterLink>
         <RouterLink to="/chats">Чаты</RouterLink>
         <button class="pro-button" @click="subscriptionOpen = true"><Sparkles :size="17" /> Pro</button>
         <RouterLink to="/settings" aria-label="Настройки"><Settings /></RouterLink>
@@ -31,3 +35,10 @@ const subscriptionOpen = ref(false)
   </main>
   <SubscriptionModal :open="subscriptionOpen" @close="subscriptionOpen = false" />
 </template>
+
+<style>
+@media (max-width: 900px) {
+  .bar, nav { flex-wrap: wrap; }
+  nav { gap: 12px; }
+}
+</style>

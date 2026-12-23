@@ -1,17 +1,20 @@
 <script setup>
-import { computed, inject, onMounted, ref } from 'vue'
+import { usePagination } from '../composables/usePagination.js'
+import { computed, onMounted, ref } from 'vue'
 import { RefreshCw, Inbox, Plus, X } from 'lucide-vue-next'
-import Message from './Message.vue'
+import Assistant from '../components/Assistant.vue'
+import AISummary from '../components/AISummary.vue'
+import Message from '../components/Message.vue'
 
-const { api } = inject('session')
+import { useSessionStore } from '../stores/session.js'
+const session = useSessionStore()
+const { api } = session
 const digest = ref(null)
 const busy = ref(false)
 const error = ref('')
 const info = ref('')
 const filter = ref('')
-const page = ref(1)
-const hasNext = ref(false)
-const total = ref(0)
+const { page, pageSize, hasNext, total, updatePage } = usePagination()
 const categoryDialog = ref(false)
 const categoryName = ref('')
 const customCategories = ref(JSON.parse(localStorage.getItem('day-news-custom-categories') || '[]'))
@@ -45,11 +48,9 @@ async function load(refresh = false) {
       digest.value = result.digest
       info.value = 'Загружено сообщений: ' + result.imported
     } else {
-      digest.value = await api.digest(page.value, 20)
+      digest.value = await api.digest(page.value, pageSize)
     }
-    page.value = digest.value.page || page.value
-    hasNext.value = digest.value.has_next || false
-    total.value = digest.value.total || 0
+    updatePage(digest.value)
     if (!groups.value.some(([key]) => key === filter.value) && !customCategories.value.some(item => item.key === filter.value)) filter.value = ''
   } catch (err) {
     error.value = err.message
@@ -70,6 +71,7 @@ onMounted(() => load())
   <div class="digest">
     <div class="heading">
       <h1>Дайджест</h1>
+      <Assistant v-if="total" :digest="digest" />
       <button class="primary" :disabled="busy" @click="load(true)">
         <RefreshCw :class="{ spin: busy }" /> {{ busy ? 'Загрузка…' : 'Обновить' }}
       </button>
@@ -77,6 +79,7 @@ onMounted(() => load())
     <p v-if="error" role="alert">{{ error }} <button v-if="!digest" @click="load()">Повторить</button></p>
     <p v-if="info" role="status">{{ info }}</p>
     <template v-if="digest">
+      <AISummary v-if="total" :digest="digest" />
       <section v-if="groups.length">
         <h2>По категориям</h2>
         <div class="filters">

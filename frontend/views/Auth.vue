@@ -1,9 +1,13 @@
 <script setup>
-import { inject, ref } from 'vue'
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Eye, EyeOff, Newspaper, Sparkle } from 'lucide-vue-next'
 
-const { api, login, notice } = inject('session')
+import { useSessionStore } from '../stores/session.js'
+import { storeToRefs } from 'pinia'
+const session = useSessionStore()
+const { api, login } = session
+const { notice } = storeToRefs(session)
 const router = useRouter()
 const registering = useRoute().path === '/register'
 const name = ref('')
@@ -34,6 +38,7 @@ async function submit() {
       await router.replace('/login')
     } else {
       await login(name.value, password.value)
+      await router.replace('/chats')
     }
   } catch (err) {
     error.value = err.message
