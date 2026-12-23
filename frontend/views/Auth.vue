@@ -6,7 +6,7 @@ import { ArrowRight, Eye, EyeOff, Newspaper, Sparkle } from 'lucide-vue-next'
 import { useSessionStore } from '../stores/session.js'
 import { storeToRefs } from 'pinia'
 const session = useSessionStore()
-const { login, register } = session
+const { api, login } = session
 const { notice } = storeToRefs(session)
 const router = useRouter()
 const registering = useRoute().path === '/register'
@@ -33,7 +33,7 @@ async function submit() {
         birth_date: birthDate.value, profile_type: profile.value,
       }
       if (profile.value === 'working') data.work_subtype = subtype.value
-      await register(data)
+      await api.register(data)
       notice.value = 'Аккаунт создан. Войдите с новым паролем.'
       await router.replace('/login')
     } else {

@@ -21,7 +21,6 @@ export function createHttp({ getToken, getRefreshToken, setTokens, onExpired, ge
   const http = axios.create({ baseURL, timeout: 15000 })
   let pending = null
 
-  // 1. Add the current access token to every protected request.
   http.interceptors.request.use(config => {
     config.sessionId ??= getSessionId()
     const token = getToken()
@@ -31,8 +30,7 @@ export function createHttp({ getToken, getRefreshToken, setTokens, onExpired, ge
     return config
   }, undefined, { synchronous: true })
 
-  // 2. Exchange the refresh token for a new access/refresh pair.
-  async function refreshAccessToken(sessionId) {
+  async function renew(sessionId) {
     const refresh = getRefreshToken()
     const result = await http.post('/auth/refresh', { refresh_token: refresh })
     if (sessionId !== getSessionId() || refresh !== getRefreshToken()) {
@@ -54,7 +52,7 @@ export function createHttp({ getToken, getRefreshToken, setTokens, onExpired, ge
     if (config.headers.get('Authorization') === 'Bearer ' + getToken()) {
       if (pending?.id !== config.sessionId) {
         const id = config.sessionId
-        pending = { id, promise: refreshAccessToken(id).finally(() => {
+        pending = { id, promise: renew(id).finally(() => {
           if (pending?.id === id) pending = null
         }) }
       }
