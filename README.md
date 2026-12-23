@@ -142,3 +142,26 @@ python -m alembic revision --autogenerate -m "описание изменени�
 3. Если включена двухэтапная защита, введи пароль Telegram.
 
 Backend использует эндпоинты `GET /telegram/auth/status`, `POST /telegram/auth/request-code`, `POST /telegram/auth/confirm-code` и `POST /telegram/auth/confirm-password`. Код и пароль не сохраняются в базе; после успешного входа Telethon сохраняет session-файл. Все эти действия требуют авторизации в Day News.
+
+## Gemini и личные задачи
+
+Ветка feature-ai-agent основана на feature-db-user-persistence. Для запуска используйте Python 3.12 и Node.js. В корне проекта создайте локальный .env по примеру .env.example. Храните ключи и сессии только на своём устройстве.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+export DAY_NEWS_DATABASE_URL="sqlite:///./day_news.db"
+python -m alembic upgrade head
+python -m uvicorn backend.app.asgi:app --reload
+```
+
+В другом терминале из корня проекта выполните `cd frontend && npm ci && npm run dev`. Откройте http://localhost:5173. Для подключения Telegram нужны TELEGRAM_API_ID, TELEGRAM_API_HASH и TELEGRAM_SESSION_PATH. В демонстрации используйте отдельную группу с вымышленными сообщениями.
+
+При наличии GEMINI_API_KEY классификация новых сообщений из подписок автоматически отправляет в Google до 20 текстов за запрос, до 4000 символов каждый. При недоступности модели используются локальные правила. Уже сохранённые сообщения не классифицируются повторно.
+
+- Сводка по кнопке использует до 60 последних сообщений по 800 символов. При неизменном составе повторно используется сохранённый результат.
+- Ассистент отбирает до 30 фрагментов по 1000 символов из 100 последних сообщений и отправляет их вместе с текущим и предыдущим вопросом. Ответы можно сверить с источниками.
+- В разделе «Задачи» можно задать дату, отметить выполнение или скрыть задачу. Персональные отметки сохраняются отдельно от текста сообщений.
+
+Проверка сервера из корня проекта — `python -m pytest -q backend/tests`. Проверка клиента из frontend — `node --test api.test.js` и `npm run build`.

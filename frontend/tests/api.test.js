@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createApi } from './api.js'
+import { createApi } from '../services/api.js'
 
 test('вход без токена, затем защищённый запрос с Bearer', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}))

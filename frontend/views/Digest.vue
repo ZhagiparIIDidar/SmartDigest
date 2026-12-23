@@ -1,7 +1,9 @@
 <script setup>
 import { computed, inject, onMounted, ref } from 'vue'
 import { RefreshCw, Inbox, Plus, X } from 'lucide-vue-next'
-import Message from './Message.vue'
+import Assistant from '../components/digest/Assistant.vue'
+import AISummary from '../components/digest/AISummary.vue'
+import Message from '../components/digest/Message.vue'
 
 const { api } = inject('session')
 const digest = ref(null)
@@ -70,6 +72,7 @@ onMounted(() => load())
   <div class="digest">
     <div class="heading">
       <h1>Дайджест</h1>
+      <Assistant v-if="total" :digest="digest" />
       <button class="primary" :disabled="busy" @click="load(true)">
         <RefreshCw :class="{ spin: busy }" /> {{ busy ? 'Загрузка…' : 'Обновить' }}
       </button>
@@ -77,6 +80,7 @@ onMounted(() => load())
     <p v-if="error" role="alert">{{ error }} <button v-if="!digest" @click="load()">Повторить</button></p>
     <p v-if="info" role="status">{{ info }}</p>
     <template v-if="digest">
+      <AISummary v-if="total" :digest="digest" />
       <section v-if="groups.length">
         <h2>По категориям</h2>
         <div class="filters">
