@@ -1,27 +1,9 @@
 import { createApp, toRef } from 'vue'
-import { createRouter, createWebHistory } from 'vue-router'
 import { createPinia } from 'pinia'
 import App from './App.vue'
-import Auth from './Auth.vue'
-import Chats from './Chats.vue'
-import Tasks from './Tasks.vue'
-import Digest from './Digest.vue'
-import Settings from './Settings.vue'
 import { useSessionStore } from './stores/session.js'
-import './style.css'
-
-const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    { path: '/login', component: Auth },
-    { path: '/register', component: Auth },
-    { path: '/chats', component: Chats },
-    { path: '/tasks', component: Tasks },
-    { path: '/digest', component: Digest },
-    { path: '/settings', component: Settings },
-    { path: '/:pathMatch(.*)*', redirect: '/digest' },
-  ],
-})
+import { router } from './router/index.js'
+import './styles/style.css'
 
 const pinia = createPinia()
 const session = useSessionStore(pinia)

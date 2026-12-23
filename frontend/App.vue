@@ -2,7 +2,7 @@
 import { inject } from 'vue'
 import { Newspaper, Settings, LogOut, Sparkles } from 'lucide-vue-next'
 import { ref } from 'vue'
-import SubscriptionModal from './SubscriptionModal.vue'
+import SubscriptionModal from './components/subscription/SubscriptionModal.vue'
 const { user, logout, sessionError } = inject('session')
 const subscriptionOpen = ref(false)
 </script>

@@ -1,9 +1,9 @@
 <script setup>
 import { computed, inject, onMounted, ref } from 'vue'
 import { RefreshCw, Inbox, Plus, X } from 'lucide-vue-next'
-import Assistant from './Assistant.vue'
-import AISummary from './AISummary.vue'
-import Message from './Message.vue'
+import Assistant from '../components/digest/Assistant.vue'
+import AISummary from '../components/digest/AISummary.vue'
+import Message from '../components/digest/Message.vue'
 
 const { api } = inject('session')
 const digest = ref(null)

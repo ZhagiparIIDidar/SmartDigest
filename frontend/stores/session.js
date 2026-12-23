@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { createApi } from '../api.js'
+import { createApi } from '../services/api.js'
 
 export const useSessionStore = defineStore('session', () => {
   const accessToken = ref(localStorage.getItem('access_token'))

@@ -6,7 +6,7 @@
     "dev": "vite --port 5173 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5173 --strictPort",
-    "test": "node --test api.test.js"
+    "test": "node --test tests/api.test.js"
   },
   "dependencies": {
     "lucide-vue-next": "^0.468.0",

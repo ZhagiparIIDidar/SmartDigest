@@ -1,6 +1,6 @@
 <script setup>
 import { inject, ref } from 'vue'
-import TelegramConnect from './TelegramConnect.vue'
+import TelegramConnect from '../components/telegram/TelegramConnect.vue'
 
 const { api, user } = inject('session')
 const key = 'day-news:interval:' + user.value.id
